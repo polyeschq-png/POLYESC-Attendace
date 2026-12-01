@@ -226,6 +226,8 @@ table.dt tr.group-hdr td{background:#eff6ff;font-weight:600;font-size:11px;color
 .br{background:#fee2e2;color:#dc2626}.by{background:#fef3c7;color:#d97706}.bg{background:#dcfce7;color:#16a34a}.bb{background:#dbeafe;color:#1d4ed8}.bp{background:#ede9fe;color:#7c3aed}.btx{background:#f3f4f6;color:#6b7280}.bor{background:#ffedd5;color:#ea580c}
 /* ── 그룹웨어 2패널 레이아웃 ── */
 #panel-gw.on{display:flex;gap:0;padding:0;overflow:hidden;height:calc(100vh - 52px)}
+#panel-staff.on{display:flex;flex-direction:column;height:calc(100vh - var(--header-h));padding:0;overflow:hidden}
+#panel-staff .staff-scroll-wrap{flex:1;overflow:hidden;padding:0;display:flex;flex-direction:column;min-height:0;padding-bottom:14px}
 #gw-list{width:280px;min-width:280px;border-right:1px solid var(--bdr);overflow-y:auto;background:var(--sur);flex-shrink:0}
 #gw-list::-webkit-scrollbar{width:4px}
 #gw-list::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:3px}
@@ -494,6 +496,8 @@ table.dt tr.group-hdr td{background:#eff6ff;font-weight:600;font-size:11px;color
 
 <!-- ════ 직원관리 ════ -->
 <div class="panel" id="panel-staff">
+  <!-- 고정 상단 영역 -->
+  <div style="padding:16px 22px 0;flex-shrink:0">
   <div class="info-box">ℹ️<div>직원 정보를 관리합니다. 퇴사자는 <strong>퇴사처리</strong>하면 분석에서 제외되지만 기록은 유지됩니다. 숨김은 목록에서 숨기되 데이터는 보존합니다.</div></div>
   <div class="btn-row">
     <button class="btn btn-p" onclick="openAddStaffModal()">+ 직원 추가</button>
@@ -561,19 +565,23 @@ table.dt tr.group-hdr td{background:#eff6ff;font-weight:600;font-size:11px;color
       </div>
     </div>
   </div>
+  </div><!-- /고정 상단 영역 -->
 
-  <div class="tw">
-    <div class="th2">
-      <div class="th2-title">👤 직원 명단</div>
-      <label style="font-size:12px;color:var(--tx2);display:flex;align-items:center;gap:5px;margin-left:auto;cursor:pointer">
-        <input type="checkbox" id="show-resigned" onchange="renderStaff()"> 퇴사자 포함 표시
-      </label>
-    </div>
-    <div class="tscroll">
-      <table class="dt">
-        <thead><tr><th>이름</th><th>직급</th><th>직급수정</th><th>부서</th><th>부서수정</th><th>입사일</th><th>퇴사일</th><th>상태</th><th>특별기간</th><th>관리</th></tr></thead>
-        <tbody id="staff-body"></tbody>
-      </table>
+  <!-- 스크롤 테이블 영역 -->
+  <div class="staff-scroll-wrap">
+    <div style="background:var(--sur);border:1px solid var(--bdr);border-radius:9px;overflow:hidden;margin:0 22px 14px;box-shadow:0 1px 3px rgba(0,0,0,.05);display:flex;flex-direction:column;min-height:0;height:100%">
+      <div class="th2" style="flex-shrink:0">
+        <div class="th2-title">👤 직원 명단</div>
+        <label style="font-size:12px;color:var(--tx2);display:flex;align-items:center;gap:5px;margin-left:auto;cursor:pointer">
+          <input type="checkbox" id="show-resigned" onchange="renderStaff()"> 퇴사자 포함 표시
+        </label>
+      </div>
+      <div style="overflow:auto;flex:1">
+        <table class="dt" style="min-width:900px">
+          <thead><tr><th>이름</th><th>직급</th><th>직급수정</th><th>부서</th><th>부서수정</th><th>입사일</th><th>퇴사일</th><th>상태</th><th>특별기간</th><th>관리</th></tr></thead>
+          <tbody id="staff-body"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 </div>
