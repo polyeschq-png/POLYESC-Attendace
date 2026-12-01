@@ -295,8 +295,8 @@ table.dt tr.group-hdr td{background:#eff6ff;font-weight:600;font-size:11px;color
 .edit-wrap select,.edit-wrap input[type=text],.edit-wrap input[type=date],.edit-wrap input[type=time]{background:#fff;border:1px solid #e5e7eb;color:var(--tx);border-radius:4px;padding:3px 5px;font-size:11px;font-family:'Noto Sans KR',sans-serif;outline:none;min-width:0;flex:1}
 /* staff 테이블 전용 */
 #staff-table{table-layout:fixed;width:100%;min-width:0}
-#staff-table td,#staff-table th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:7px 8px}
-#staff-table .edit-wrap{flex-wrap:nowrap}
+#staff-table td,#staff-table th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:7px 10px}
+#staff-table th{font-size:11px;font-weight:600;color:#6b7280;letter-spacing:.3px}
 .rec-card{background:var(--sur);border:1px solid var(--bdr);border-radius:9px;padding:13px 16px;display:flex;align-items:center;gap:12px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
 .rec-label{font-size:13px;font-weight:700;flex:1;color:var(--tx)}.rec-meta{font-size:11px;color:var(--tx2)}
 .hol-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
@@ -523,6 +523,60 @@ table.dt tr.group-hdr td{background:#eff6ff;font-weight:600;font-size:11px;color
       <button class="btn-sm btn-sm-d" onclick="document.getElementById('add-staff-modal').style.display='none'">취소</button>
     </div>
   </div>
+  <!-- 직원 수정 모달 -->
+  <div id="edit-staff-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center">
+    <div style="background:var(--sur);border:1px solid var(--bdr);border-radius:12px;padding:22px;width:400px;max-width:95vw;box-shadow:0 8px 32px rgba(0,0,0,.3)">
+      <div style="font-size:14px;font-weight:700;margin-bottom:4px;color:var(--tx)" id="esm-title">직원 정보 수정</div>
+      <div style="font-size:11px;color:var(--tx3);margin-bottom:16px" id="esm-sub"></div>
+      <div style="display:grid;gap:11px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div>
+            <div style="font-size:11px;color:var(--tx2);margin-bottom:4px">직급</div>
+            <select id="esm-rank" style="width:100%;background:var(--sur2);border:1px solid var(--bdr);color:var(--tx);border-radius:6px;padding:7px 10px;font-size:13px;font-family:'Noto Sans KR',sans-serif;outline:none">
+              <option>사원</option><option>주임</option><option>대리</option><option>과장</option><option>차장</option><option>부장</option><option>이사</option><option>상무</option>
+            </select>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--tx2);margin-bottom:4px">부서</div>
+            <input type="text" id="esm-dept" placeholder="부서명" style="width:100%;background:var(--sur2);border:1px solid var(--bdr);color:var(--tx);border-radius:6px;padding:7px 10px;font-size:13px;font-family:'Noto Sans KR',sans-serif;outline:none;box-sizing:border-box">
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--tx2);margin-bottom:4px">입사일</div>
+          <input type="date" id="esm-join" style="width:100%;background:var(--sur2);border:1px solid var(--bdr);color:var(--tx);border-radius:6px;padding:7px 10px;font-size:13px;font-family:'IBM Plex Mono',monospace;outline:none;box-sizing:border-box">
+        </div>
+        <div id="esm-resign-wrap">
+          <div style="font-size:11px;color:var(--tx2);margin-bottom:4px">퇴사일</div>
+          <input type="date" id="esm-resign" style="width:100%;background:var(--sur2);border:1px solid var(--bdr);color:var(--tx);border-radius:6px;padding:7px 10px;font-size:13px;font-family:'IBM Plex Mono',monospace;outline:none;box-sizing:border-box">
+        </div>
+        <div style="border:1px solid var(--bdr);border-radius:8px;padding:12px;background:rgba(79,142,247,.04)">
+          <div style="font-size:11px;color:#7eb4fa;font-weight:600;margin-bottom:8px">🏅 직급 변경 (승진일 기록)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div>
+              <div style="font-size:11px;color:var(--tx2);margin-bottom:4px">새 직급</div>
+              <select id="esm-newrank" style="width:100%;background:var(--sur2);border:1px solid var(--bdr);color:var(--tx);border-radius:6px;padding:6px 8px;font-size:12px;font-family:'Noto Sans KR',sans-serif;outline:none">
+                <option value="">— 직급 유지 —</option><option>사원</option><option>주임</option><option>대리</option><option>과장</option><option>차장</option><option>부장</option><option>이사</option><option>상무</option>
+              </select>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--tx2);margin-bottom:4px">승진일</div>
+              <input type="date" id="esm-promodate" style="width:100%;background:var(--sur2);border:1px solid var(--bdr);color:var(--tx);border-radius:6px;padding:6px 8px;font-size:12px;font-family:'IBM Plex Mono',monospace;outline:none;box-sizing:border-box">
+            </div>
+          </div>
+          <div id="esm-promo-info" style="font-size:10px;color:var(--tx3);margin-top:6px"></div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="esm-fixedout"> 외근고정</label>
+          <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="esm-nodata"> 데이터없음</label>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:18px">
+        <button class="btn-sm btn-sm-g" onclick="saveEditStaff()">저장</button>
+        <button class="btn-sm" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--tx2);font-size:11px;border-radius:5px;cursor:pointer;padding:4px 10px" onclick="closeEditStaffModal()">취소</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 특별기간 모달 -->
   <div id="special-period-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center">
     <div style="background:var(--sur);border:1px solid var(--bdr);border-radius:12px;padding:22px;width:380px;max-width:95vw;box-shadow:0 8px 32px rgba(0,0,0,.3)">
@@ -582,18 +636,16 @@ table.dt tr.group-hdr td{background:#eff6ff;font-weight:600;font-size:11px;color
       <div style="overflow:auto;flex:1">
         <table class="dt" id="staff-table">
           <colgroup>
-            <col style="width:6%">  <!-- 이름 -->
-            <col style="width:5%">  <!-- 직급 -->
-            <col style="width:16%"> <!-- 직급수정 -->
-            <col style="width:6%">  <!-- 부서 -->
-            <col style="width:9%">  <!-- 부서수정 -->
-            <col style="width:11%"> <!-- 입사일 -->
-            <col style="width:11%"> <!-- 퇴사일 -->
-            <col style="width:6%">  <!-- 상태 -->
-            <col style="width:16%"> <!-- 특별기간 -->
-            <col style="width:14%"> <!-- 관리 -->
+            <col style="width:9%">  <!-- 이름 -->
+            <col style="width:7%">  <!-- 직급 -->
+            <col style="width:12%"> <!-- 부서 -->
+            <col style="width:10%"> <!-- 입사일 -->
+            <col style="width:10%"> <!-- 퇴사일 -->
+            <col style="width:7%">  <!-- 상태 -->
+            <col style="width:25%"> <!-- 특별기간 -->
+            <col style="width:20%"> <!-- 관리 -->
           </colgroup>
-          <thead><tr><th>이름</th><th>직급</th><th>직급수정</th><th>부서</th><th>부서수정</th><th>입사일</th><th>퇴사일</th><th>상태</th><th>특별기간</th><th>관리</th></tr></thead>
+          <thead><tr><th>이름</th><th>직급</th><th>부서</th><th>입사일</th><th>퇴사일</th><th>상태</th><th>특별기간</th><th>관리</th></tr></thead>
           <tbody id="staff-body"></tbody>
         </table>
       </div>
@@ -1872,7 +1924,7 @@ function refreshManual(name){document.getElementById('manuallist-'+name).innerHT
 function renderStaff(){
   const showResigned=document.getElementById('show-resigned')?.checked||false;
   const list=HQ.filter(s=>showResigned||!s.resigned);
-  const inpStyle='background:#fff;border:1px solid #e5e7eb;color:var(--tx);border-radius:4px;padding:3px 5px;font-size:11px;font-family:\'IBM Plex Mono\',monospace;outline:none;min-width:0;flex:1';
+  const btnEdit='background:var(--sur2);border:1px solid var(--bdr);color:var(--tx2);font-size:11px;border-radius:5px;cursor:pointer;padding:3px 8px';
   document.getElementById('staff-body').innerHTML=list.map((s)=>{
     const i=HQ.indexOf(s);
     const statusBadge=s.resigned
@@ -1882,51 +1934,94 @@ function renderStaff(){
       :s.noData?'<span class="badge btx">데이터없음</span>'
       :'<span class="badge bg">활성</span>';
     const rowStyle=s.resigned?'opacity:.55':'';
+    // 특별기간 셀
+    const sp=s.specialPeriods||[];
+    const short=d=>d?d.slice(5):'';
+    const spCell=`<div style="display:flex;flex-wrap:wrap;gap:3px;align-items:center">
+      ${sp.map((p,pi)=>{
+        const ico=p.type==='단축근무'?'🕐':'🏥';
+        const lbl=p.type==='단축근무'?`단축 ${short(p.startDay)}~${short(p.endDay)}`:`${p.type} ${short(p.startDay)}~${short(p.endDay)}`;
+        return `<span style="display:inline-flex;align-items:center;gap:2px;font-size:10px;background:rgba(79,142,247,.12);border:1px solid rgba(79,142,247,.3);color:#7eb4fa;border-radius:4px;padding:1px 5px" title="${p.type} ${p.startDay}~${p.endDay}">${ico}${lbl}<button type="button" style="background:none;border:none;color:var(--dan);cursor:pointer;font-size:10px;padding:0 0 0 2px;line-height:1" onclick="removeSpecialPeriod(${i},${pi})" title="삭제">✕</button></span>`;
+      }).join('')}
+      <button type="button" class="btn-sm" style="${btnEdit};font-size:10px;padding:2px 6px" onclick="openSpecialPeriodModal(${i})">+ 추가</button>
+    </div>`;
     return`<tr style="${rowStyle}">
-      <td class="nm" style="font-weight:600">${s.name}${s.resigned?'<span style="font-size:10px;color:var(--dan);margin-left:4px">(퇴사)</span>':''}</td>
-      <td><span class="badge btx" id="rdsp-${i}">${s.rank}</span></td>
-      <td><div class="edit-wrap">
-        <select id="rsel-${i}">${RANKS.map(r=>`<option value="${r}"${r===s.rank?' selected':''}>${r}</option>`).join('')}</select>
-        <input type="date" id="promo-${i}" placeholder="승진일" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--tx);border-radius:5px;padding:3px 5px;font-size:11px;font-family:'IBM Plex Mono',monospace;outline:none;min-width:0;flex:1" value="${s.promotionDate||''}">
-        <button type="button" class="btn-sm btn-sm-g" onclick="updateRank(${i})">적용</button>
-      </div>${s.promotionDate?`<div style="font-size:10px;color:var(--tx2);margin-top:3px">${s.promotionDate} 승진 (이전: ${s.prevRank||'-'})</div>`:''}</td>
-      <td><span class="badge btx" id="ddsp-${i}">${s.dept||'미지정'}</span></td>
-      <td><div class="edit-wrap">
-        <input type="text" id="dsel-${i}" value="${s.dept||''}" placeholder="부서명">
-        <button type="button" class="btn-sm btn-sm-g" onclick="updateDept(${i})">적용</button>
-      </div></td>
-      <td><div class="edit-wrap">
-        <input type="date" id="jsel-${i}" value="${s.joinDate||''}" style="${inpStyle}">
-        <button type="button" class="btn-sm btn-sm-g" onclick="updateJoinDate(${i})">적용</button>
-      </div></td>
-      <td><div class="edit-wrap">
-        <input type="date" id="rdate-${i}" value="${s.resignDate||''}" style="${inpStyle}" ${!s.resigned?'':''}">
-        <button type="button" class="btn-sm btn-sm-g" onclick="updateResignDate(${i})">적용</button>
-      </div></td>
+      <td style="font-weight:600;white-space:nowrap">${s.name}${s.resigned?'<span style="font-size:10px;color:var(--dan);margin-left:3px">(퇴)</span>':''}</td>
+      <td><span class="badge btx">${s.rank}</span>${s.promotionDate?`<div style="font-size:9px;color:var(--tx3);margin-top:1px">${s.promotionDate.slice(5)} 승진</div>`:''}</td>
+      <td>${s.dept||'<span style="color:var(--tx3)">미지정</span>'}</td>
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:11px">${s.joinDate||'<span style="color:var(--tx3)">-</span>'}</td>
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:11px">${s.resignDate||'<span style="color:var(--tx3)">-</span>'}</td>
       <td>${statusBadge}</td>
+      <td>${spCell}</td>
       <td>
-        ${(()=>{
-          const sp=s.specialPeriods||[];
-          if(!sp.length) return `<button type="button" class="btn-sm" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--tx2);font-size:11px;border-radius:5px;cursor:pointer;padding:3px 8px" onclick="openSpecialPeriodModal(${i})">+ 추가</button>`;
-          const badges=sp.map((p,pi)=>{
-            const short=d=>d?d.slice(5):'';
-            const label=p.type==='단축근무'?`🕐단축 ${short(p.startDay)}~${short(p.endDay)}`:`🏥${p.type} ${short(p.startDay)}~${short(p.endDay)}`;
-            return `<div style="display:flex;align-items:center;gap:2px;margin-bottom:2px"><span style="font-size:10px;background:rgba(79,142,247,.12);border:1px solid rgba(79,142,247,.3);color:#7eb4fa;border-radius:4px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px" title="${p.type} ${p.startDay}~${p.endDay}">${label}</span><button type="button" style="background:none;border:none;color:var(--dan);cursor:pointer;font-size:11px;padding:0 1px;flex-shrink:0" onclick="removeSpecialPeriod(${i},${pi})" title="삭제">✕</button></div>`;
-          }).join('');
-          return `<div style="font-size:11px">${badges}<button type="button" class="btn-sm" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--tx2);font-size:10px;border-radius:5px;cursor:pointer;padding:2px 6px;margin-top:2px" onclick="openSpecialPeriodModal(${i})">+ 추가</button></div>`;
-        })()}
-      </td>
-      <td>
-        <div style="display:flex;gap:4px;flex-wrap:wrap">
+        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn-sm" style="${btnEdit}" onclick="openEditStaffModal(${i})">✏ 수정</button>
           ${!s.resigned
-            ?`<button type="button" class="btn-sm btn-sm-d" onclick="resignStaff(${i})">퇴사처리</button>
-               <button type="button" class="btn-sm" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--tx2);font-size:11px;border-radius:5px;cursor:pointer;padding:3px 8px" onclick="toggleHideStaff(${i})">${s.hidden?'숨김해제':'숨김'}</button>`
-            :`<button type="button" class="btn-sm" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--tx2);font-size:11px;border-radius:5px;cursor:pointer;padding:3px 8px" onclick="unresignStaff(${i})">퇴사취소</button>`}
-          <button type="button" class="btn-sm btn-sm-d" style="background:#fff0f0" onclick="deleteStaff(${i})" title="완전 삭제">🗑</button>
+            ?`<button type="button" class="btn-sm btn-sm-d" onclick="resignStaff(${i})">퇴사</button>
+               <button type="button" class="btn-sm" style="${btnEdit}" onclick="toggleHideStaff(${i})">${s.hidden?'숨김해제':'숨김'}</button>`
+            :`<button type="button" class="btn-sm" style="${btnEdit}" onclick="unresignStaff(${i})">퇴사취소</button>`}
+          <button type="button" class="btn-sm" style="background:none;border:none;color:var(--dan);cursor:pointer;font-size:13px;padding:2px 4px" onclick="deleteStaff(${i})" title="완전 삭제">🗑</button>
         </div>
       </td>
     </tr>`;
   }).join('');
+}
+
+// ── 직원 수정 모달 ──
+let _esmIdx=-1;
+function openEditStaffModal(i){
+  _esmIdx=i;
+  const s=HQ[i];
+  document.getElementById('esm-title').textContent='✏ '+s.name+' 수정';
+  document.getElementById('esm-sub').textContent=s.rank+' · '+(s.dept||'부서 미지정');
+  document.getElementById('esm-rank').value=s.rank;
+  document.getElementById('esm-dept').value=s.dept||'';
+  document.getElementById('esm-join').value=s.joinDate||'';
+  document.getElementById('esm-resign').value=s.resignDate||'';
+  document.getElementById('esm-newrank').value='';
+  document.getElementById('esm-promodate').value='';
+  document.getElementById('esm-fixedout').checked=!!s.fixedOut;
+  document.getElementById('esm-nodata').checked=!!s.noData;
+  const pi=document.getElementById('esm-promo-info');
+  pi.textContent=s.promotionDate?`현재: ${s.promotionDate} 승진 (이전 직급: ${s.prevRank||'-'})`:'';
+  document.getElementById('edit-staff-modal').style.display='flex';
+}
+function closeEditStaffModal(){
+  document.getElementById('edit-staff-modal').style.display='none';
+  _esmIdx=-1;
+}
+window.addEventListener('click',function(e){
+  const m=document.getElementById('edit-staff-modal');
+  if(m&&e.target===m) closeEditStaffModal();
+});
+async function saveEditStaff(){
+  if(_esmIdx<0) return;
+  const s=HQ[_esmIdx];
+  s.dept=document.getElementById('esm-dept').value.trim();
+  s.joinDate=document.getElementById('esm-join').value||'';
+  s.resignDate=document.getElementById('esm-resign').value||'';
+  s.fixedOut=document.getElementById('esm-fixedout').checked;
+  s.noData=document.getElementById('esm-nodata').checked;
+  // 직급 단순 변경 (승진일 없이)
+  const baseRank=document.getElementById('esm-rank').value;
+  // 승진 기록 (새 직급 + 승진일 모두 입력된 경우)
+  const newRank=document.getElementById('esm-newrank').value;
+  const promoDate=document.getElementById('esm-promodate').value;
+  if(newRank&&newRank!==s.rank){
+    if(!promoDate){alert('승진일을 입력해주세요.');return;}
+    s.prevRank=s.rank;
+    s.rank=newRank;
+    s.promotionDate=promoDate;
+    s._rankOverride=true;
+  } else {
+    // 승진 없이 직급만 수정
+    if(baseRank!==s.rank&&!newRank) s.rank=baseRank;
+  }
+  if(empData[s.name]) empData[s.name].dept=s.dept;
+  await saveStaffConfig();
+  closeEditStaffModal();
+  renderStaff();
+  if(rawRows.length) doAnalyse();
 }
 
 function openAddStaffModal(){
@@ -1961,10 +2056,7 @@ async function addStaff(){
 async function resignStaff(i){
   if(!confirm(HQ[i].name+'을(를) 퇴사처리할까요? 기록은 유지되며 분석에서 제외됩니다.')) return;
   HQ[i].resigned=true;
-  // 퇴사일 입력란에 값이 있으면 사용, 없으면 오늘
-  const dateEl=document.getElementById('rdate-'+i);
-  if(dateEl&&dateEl.value) HQ[i].resignDate=dateEl.value;
-  else if(!HQ[i].resignDate){
+  if(!HQ[i].resignDate){
     const t=new Date();
     HQ[i].resignDate=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
   }
