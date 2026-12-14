@@ -4258,12 +4258,12 @@ function anCampBlock(agg, c) {
       const o = diff ? {bg:AN_TRANS_BG,title:'전배 전: '+p.camp[m]} : {};
       if (!has) return anTd('·',{fg:'#bbb'}) + anTd('·',{fg:'#bbb'});
       if (!p.pres(m)) { const g={bg:AN_GRAY,title:p.joinNote||'기록 없음'}; return anTd('',g)+anTd('',g); }
-      return anTd(p.late[m],{...o,fg:p.late[m]?'#c00':'#000'}) + anTd(p.late[m]?anMin(p.lm[m]/p.late[m]):'',o);
+      return anTd(p.late[m]||'-',{...o,fg:p.late[m]?'#c00':'#888'}) + anTd(p.late[m]?anMin(p.lm[m]/p.late[m]):'',o);
     }).join('');
     if (p.rate != null) { rateSum += p.rate; rateN++; }
     totAll += p.tot; minAll += p.totMin;
     const gr = p.status==='퇴사' ? '#E7E6E6' : '';
-    return `<tr>${anTd(anEsc(p.curPos),{bg:gr})}${anTd(anEsc(anShort(p.name))+anStatusTag(p.status)+anCampTag(p)+anNote(p),{bg:gr,al:'left',title:[p.transfer?'전배: '+p.transTip:'',p.joinNote].filter(Boolean).join(' / ')})}${cells}${anTd(p.tot,{b:true})}${anTd(p.rate==null?'':anPct(p.rate),{title:'지각 횟수 ÷ 유효 근무일'})}${anTd(p.tot?anMin(p.avgMin):'')}</tr>`;
+    return `<tr>${anTd(anEsc(p.curPos),{bg:gr})}${anTd(anEsc(anShort(p.name))+anStatusTag(p.status)+anCampTag(p)+anNote(p),{bg:gr,al:'left',title:[p.transfer?'전배: '+p.transTip:'',p.joinNote].filter(Boolean).join(' / ')})}${cells}${anTd(p.tot||'-',{b:true,fg:p.tot?'#000':'#888'})}${anTd(p.rate==null?'':anPct(p.rate),{title:'지각 횟수 ÷ 유효 근무일'})}${anTd(p.tot?anMin(p.avgMin):'')}</tr>`;
   }).join('');
   const foot = `<tr>${anTd('캠퍼스 연평균',{cs:26,al:'right',b:true,bg:AN_CAM_BG})}${anTd(totAll,{b:true,bg:AN_CAM_BG})}${anTd(rateN?anPct(rateSum/rateN):'',{b:true,bg:AN_CAM_BG})}${anTd(totAll?anMin(minAll/totAll):'',{b:true,bg:AN_CAM_BG})}</tr>`;
   return `<div style="font-weight:bold;font-size:15px;margin-bottom:10px;padding-left:9px;border-left:4px solid #FFB800;">${yy} ${anEsc(c)} 관리자 출퇴근 기록</div>
