@@ -394,29 +394,41 @@ input[type=checkbox] { width: auto; accent-color: var(--green); }
   </div>
 
   <div class="sb-section">
+    <div class="sb-section-label">월별 근태 보고</div>
     <div class="sb-item" data-tab="report" onclick="switchTab('report')">
       <span class="sb-icon">📊</span> 보고자료
-    </div>
-    <div class="sb-item" data-tab="upload" onclick="switchTab('upload')">
-      <span class="sb-icon">📂</span> 파일 업로드
-    </div>
-    <div class="sb-item" data-tab="exceptions" onclick="switchTab('exceptions')">
-      <span class="sb-icon">📌</span> 특이사항 설정
     </div>
     <div class="sb-item" data-tab="result" onclick="switchTab('result')">
       <span class="sb-icon">🔍</span> 분석 결과
     </div>
+    <div class="sb-item" data-tab="exceptions" onclick="switchTab('exceptions')">
+      <span class="sb-icon">📌</span> 특이사항 설정
+    </div>
+    <div class="sb-item" data-tab="upload" onclick="switchTab('upload')">
+      <span class="sb-icon">📂</span> 파일 업로드
+    </div>
     <div class="sb-item active" data-tab="history" onclick="switchTab('history')">
       <span class="sb-icon">💾</span> 월별 기록
     </div>
+  </div>
+
+  <div class="sb-section">
+    <div class="sb-section-label">연도별 누적 근태보고</div>
+    <div class="sb-item" data-tab="annualrpt" onclick="switchTab('annualrpt')">
+      <span class="sb-icon">📈</span> 연도별 보고자료
+    </div>
+    <div class="sb-item" data-tab="annualcamp" onclick="switchTab('annualcamp')">
+      <span class="sb-icon">🏫</span> 캠퍼스별 데이터
+    </div>
+  </div>
+
+  <div class="sb-section">
+    <div class="sb-section-label">관리</div>
     <div class="sb-item" data-tab="settings" onclick="switchTab('settings')">
       <span class="sb-icon">⚙️</span> 기준 관리
     </div>
     <div class="sb-item" data-tab="discipline" onclick="switchTab('discipline')">
       <span class="sb-icon">🚨</span> 징계 대상
-    </div>
-    <div class="sb-item" data-tab="annual" onclick="switchTab('annual')">
-      <span class="sb-icon">📈</span> 1년 누적
     </div>
   </div>
 
@@ -840,14 +852,28 @@ input[type=checkbox] { width: auto; accent-color: var(--green); }
       <div id="disc-body"></div>
     </div>
 
-    <!-- ════════════ TAB: ANNUAL (1년 누적) ════════════ -->
-    <div class="panel" id="panel-annual">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-        <div style="font-size:15px;font-weight:600;">📈 1년 누적</div>
-        <div id="an-years" style="display:flex;gap:6px;"></div>
+    <!-- ════════════ TAB: 연도별 보고자료 ════════════ -->
+    <div class="panel" id="panel-annualrpt">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <div style="font-size:15px;font-weight:600;">📈 연도별 보고자료</div>
+        <div id="an-rpt-years" style="display:flex;gap:6px;"></div>
       </div>
-      <div id="an-subtabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid var(--border);"></div>
-      <div id="an-body"></div>
+      <div id="an-rpt-body"></div>
+    </div>
+
+    <!-- ════════════ TAB: 캠퍼스별 데이터 ════════════ -->
+    <div class="panel" id="panel-annualcamp">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <div style="font-size:15px;font-weight:600;">🏫 캠퍼스별 데이터</div>
+        <div id="an-camp-years" style="display:flex;gap:6px;"></div>
+      </div>
+      <div style="display:flex;gap:18px;align-items:flex-start;">
+        <div style="width:150px;min-width:150px;background:var(--white);border:1px solid var(--border);border-radius:8px;padding:8px 0;position:sticky;top:0;">
+          <div class="cp-label" style="padding-top:4px;">캠퍼스</div>
+          <div id="an-camp-list"></div>
+        </div>
+        <div id="an-camp-body" style="flex:1;min-width:0;"></div>
+      </div>
     </div>
 
     </div><!-- /content -->
@@ -1138,7 +1164,7 @@ function switchTab(tab) {
     upload: '📂 파일 업로드', report: '📊 보고자료',
     exceptions: '📌 특이사항 설정', result: '🔍 분석 결과',
     history: '💾 월별 기록', settings: '⚙️ 기준 관리',
-    discipline: '🚨 징계 대상', annual: '📈 1년 누적'
+    discipline: '🚨 징계 대상', annualrpt: '📈 연도별 보고자료', annualcamp: '🏫 캠퍼스별 데이터'
   };
   document.getElementById('hdr-tab-title').textContent = titles[tab] || tab;
 
@@ -1170,7 +1196,8 @@ function switchTab(tab) {
   if (tab === 'report') refreshReport();
   if (tab === 'history') loadHistory();
   if (tab === 'discipline') renderDisciplinePanel();
-  if (tab === 'annual') renderAnnual();
+  if (tab === 'annualrpt') renderAnnualReport();
+  if (tab === 'annualcamp') renderAnnualCampus();
   if (tab === 'result') {
     renderResultTable(); renderCCTVTable(); renderUnregisteredTable(); updateSummary();
   }
@@ -3784,8 +3811,8 @@ function initFirebase() {
 
       // 권한별 탭 제어
       const CAMPUS_ROLE_TABS = {
-        owner:  ['report','upload','exceptions','result','history','settings','discipline','annual'],
-        admin:  ['report','result','history','discipline','annual'],
+        owner:  ['report','upload','exceptions','result','history','settings','discipline','annualrpt','annualcamp'],
+        admin:  ['report','result','history','discipline','annualrpt','annualcamp'],
         report: ['report','history','discipline'],
       };
       const allowed = CAMPUS_ROLE_TABS[role] || CAMPUS_ROLE_TABS['report'];
@@ -3793,6 +3820,10 @@ function initFirebase() {
       // 사이드바 탭 표시/숨김
       document.querySelectorAll('.sb-item[data-tab]').forEach(el => {
         el.style.display = allowed.includes(el.dataset.tab) ? '' : 'none';
+      });
+      document.querySelectorAll('.sb-section').forEach(sec => {
+        const any = [...sec.querySelectorAll('.sb-item[data-tab]')].some(el => el.style.display !== 'none');
+        sec.style.display = any ? '' : 'none';
       });
 
       window._campusRole = role;
@@ -3948,16 +3979,17 @@ async function saveHistory() {
 }
 
 // ══════════════════════════════════════
-// 1년 누적 (년별 기록 / 보고자료 / 캠퍼스별 세부정보)
+// 연도별 누적 근태보고 (연도별 보고자료 / 캠퍼스별 데이터)
 // ══════════════════════════════════════
 const AN_POS_ORDER = ['원장','부원장','교수부장','상담실장','유치부주임','HT'];
 const AN_HDR_BG = '#FFB800', AN_CAM_BG = '#FBE2D5', AN_TRANS_BG = '#FFF2CC';
-let _anYear = null, _anSub = 'ledger', _anSelCampus = null, _anShowMin = false, _anCampList = [];
+let _anYear = null, _anCampSel = '전체', _anSubAll = 'matrix', _anSubOne = 'record', _anSelCampus = null, _anCampList = [];
 
 const anEsc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const anBase = n => { n=dispName(n).replace(/\s+/g,''); const i=n.indexOf('('); return i>0 ? n.slice(0,i) : n.replace(/_.*$/,''); };
 const anShort = n => dispName(n).replace(/_.*$/,'').trim();
 const anFmtT = m => { if (m==null||isNaN(m)) return ''; m=Math.round(m)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+const anPct = v => v==null ? '' : (v*100).toFixed(1)+'%';
 const anTd = (txt,o={}) => `<td${o.cs?` colspan="${o.cs}"`:''}${o.rs?` rowspan="${o.rs}"`:''}${o.title?` title="${anEsc(o.title)}"`:''} style="border:1px solid #000;padding:4px 7px;font-size:12px;text-align:${o.al||'center'};${o.bg?'background:'+o.bg+';':''}${o.b?'font-weight:bold;':''}${o.fg?'color:'+o.fg+';':''}white-space:nowrap;">${txt}</td>`;
 const anTh = (txt,o={}) => anTd(txt,{...o,b:true,bg:AN_HDR_BG,fg:'#000'});
 const anTbl = inner => `<table style="border-collapse:collapse;font-family:'맑은 고딕','Noto Sans KR',sans-serif;">${inner}</table>`;
@@ -3997,11 +4029,18 @@ function anAggregate(year) {
     const emp = p.emp || EMPLOYEES.find(e=>empNameMatch(e.name,dispName(p.name)));
     p.curCamp = last ? p.camp[last] : (emp ? emp.campus : '');
     p.curPos  = last ? p.pos[last]  : (emp ? emp.position : '');
+    p.pres = m => !!(p.stat[m] || p.camp[m]);
+    const pm = recMonths.filter(m=>p.pres(m));
+    p.firstM = pm.length ? pm[0] : null; p.lastM = pm.length ? pm[pm.length-1] : null;
+    p.joinNote = (p.firstM && recMonths.length && p.firstM > recMonths[0]) ? `${p.firstM}월 입사 또는 승진 (이전 기록 없음)` : '';
     p.tot = p.late.reduce((a,b)=>a+b,0);
+    p.mAvg = pm.length ? p.tot/pm.length : 0;
     p.totMin = p.lm.reduce((a,b)=>a+b,0);
     p.avgMin = p.tot ? p.totMin/p.tot : 0;
-    p.pres = recMonths.filter(m => recs[m].stats ? p.stat[m] : true).length;
-    p.avgMonthly = p.pres ? p.tot/p.pres : 0;
+    // 지각률 = 지각 횟수 ÷ 유효 근무일 (퇴근시간·근무일수가 저장된 달만 기준)
+    p.wdTot = p.wd.reduce((a,b)=>a+b,0);
+    p.lateStat = recMonths.reduce((a,m)=>a+(p.stat[m]?p.late[m]:0),0);
+    p.rate = p.wdTot ? p.lateStat/p.wdTot : null;
     const inEmp = EMPLOYEES.some(e=>empNameMatch(e.name,dispName(p.name)));
     const leave = LEAVES.some(l=>l.name && empNameMatch(l.name,dispName(p.name)) &&
       (l.endDate||'9999-12-31') >= year+'-01-01' && (l.startDate||'0000-01-01') <= year+'-12-31');
@@ -4018,26 +4057,30 @@ function anAggregate(year) {
   return { year, recs, persons, recMonths, missingRec, missingStats };
 }
 
-function anCampTag(p) {
-  return p.transfer ? `<span style="color:#1d4ed8;font-size:11px;"> ●전배</span>` : '';
+const AN_GRAY = '#D9D9D9', AN_BLUE = '#DDEBF7', AN_RED = '#F8CBAD';
+const AN_LATE_BG = '#F4B084';
+// 퇴근이 유독 늦은 기준(분): 엠폴리 24:00, 매그넷 23:00, 그 외(POLY) 22:00
+const anLateOut = c => /엠폴리/.test(c||'') ? 1440 : ((/매그넷/.test(c||'') && !/폴리매그넷/.test(c||'')) ? 1380 : 1320);
+const anMin = v => (v==null||isNaN(v)) ? '' : Math.round(v)+'분';
+const anNote = p => p.joinNote ? `<span style="color:#7030A0;font-size:11px;" title="${anEsc(p.joinNote)}"> ★${p.firstM}월</span>` : '';
+function anCampTag(p) { return p.transfer ? `<span style="color:#1d4ed8;font-size:11px;"> ●전배</span>` : ''; }
+
+// 캠퍼스별 지각 평균(%) — 인원별 지각률의 캠퍼스 평균
+function anCampRates(agg) {
+  const m = {};
+  agg.persons.forEach(p => { if (!p.curCamp) return; (m[p.curCamp] = m[p.curCamp] || []); if (p.rate != null) m[p.curCamp].push(p.rate); });
+  return Object.keys(m).map(c => ({ c, avg: m[c].length ? m[c].reduce((a,b)=>a+b,0)/m[c].length : null }))
+    .sort((a,b) => (b.avg==null?-1:b.avg) - (a.avg==null?-1:a.avg) || a.c.localeCompare(b.c,'ko'));
 }
 
-function renderAnnual() {
-  const years = [...new Set((HISTORY||[]).map(h=>(h.monthKey||'').slice(0,4)).filter(Boolean))].sort();
-  const yb = document.getElementById('an-years'), sb = document.getElementById('an-subtabs'), body = document.getElementById('an-body');
-  if (!yb || !body) return;
-  if (!years.length) {
-    yb.innerHTML = ''; sb.innerHTML = '';
-    body.innerHTML = `<div class="empty"><div class="icon">📈</div><h3>저장된 월별 기록이 없습니다</h3><p style="font-size:13px;margin-top:6px;">월별 기록을 저장하면 1년 누적 자료를 볼 수 있습니다</p></div>`;
-    return;
-  }
+function anYears() { return [...new Set((HISTORY||[]).map(h=>(h.monthKey||'').slice(0,4)).filter(Boolean))].sort(); }
+function anYearBar(el, years) {
+  if (!el) return;
   if (!_anYear || !years.includes(_anYear)) _anYear = years[years.length-1];
-  yb.innerHTML = years.map(y=>`<button class="btn btn-sm ${y===_anYear?'btn-primary':'btn-ghost'}" onclick="_anYear='${y}';renderAnnual()">${y}년</button>`).join('');
-  const subs = [['ledger','📅 년별 기록'],['report','📊 보고자료'],['detail','🏫 캠퍼스별 세부정보']];
-  sb.innerHTML = subs.map(([k,l])=>`<button class="btn btn-sm ${k===_anSub?'btn-primary':'btn-ghost'}" onclick="_anSub='${k}';renderAnnual()">${l}</button>`).join('');
-  const agg = anAggregate(_anYear);
-  body.innerHTML = _anSub==='ledger' ? anLedger(agg) : _anSub==='report' ? anReport(agg) : anDetail(agg);
+  el.innerHTML = years.map(y=>`<button class="btn btn-sm ${y===_anYear?'btn-primary':'btn-ghost'}" onclick="anSetYear('${y}')">${y}년</button>`).join('');
 }
+function anSetYear(y) { _anYear = y; if (currentTab==='annualrpt') renderAnnualReport(); else renderAnnualCampus(); }
+function anEmpty() { return `<div class="empty"><div class="icon">📈</div><h3>저장된 월별 기록이 없습니다</h3><p style="font-size:13px;margin-top:6px;">월별 기록을 저장하면 연도별 누적 자료를 볼 수 있습니다</p></div>`; }
 
 function anWarn(agg) {
   const msgs = [];
@@ -4046,126 +4089,190 @@ function anWarn(agg) {
   return msgs.length ? `<div style="background:#fff8e1;border:1px solid #ffe082;color:#8a6d00;border-radius:8px;padding:8px 12px;font-size:12px;margin-bottom:12px;">⚠ ${msgs.join('<br>⚠ ')}</div>` : '';
 }
 
-function anLedger(agg) {
-  const rows = [];
-  for (let m=1; m<=12; m++) {
-    const h = agg.recs[m];
-    if (!h) { rows.push(`<tr><td class="mono" style="font-weight:600;">${m}월</td><td colspan="5" style="color:var(--text3);">기록 없음</td></tr>`); continue; }
-    const s = h.summary || {};
-    rows.push(`<tr>
-      <td class="mono" style="font-weight:600;">${m}월</td>
-      <td><span class="chip chip-green">저장됨</span></td>
-      <td><span class="chip chip-red">${s.late||0}</span></td>
-      <td><span class="chip chip-orange">${s.short||0}</span></td>
-      <td>${h.stats ? `<span class="chip chip-green" title="${new Date(h.stats.savedAt).toLocaleString('ko-KR')}">📊 저장됨</span>` : `<span class="chip chip-gray">📊 미저장</span>`}</td>
-      <td>${h.completed ? '<span class="chip chip-green">완료</span>' : '<span class="chip chip-gray">미완료</span>'}</td></tr>`);
-  }
-  // 캠퍼스 × 월 지각 건수
+// ───────── 연도별 보고자료 ─────────
+function renderAnnualReport() {
+  const years = anYears(), body = document.getElementById('an-rpt-body');
+  if (!body) return;
+  if (!years.length) { document.getElementById('an-rpt-years').innerHTML=''; body.innerHTML = anEmpty(); return; }
+  anYearBar(document.getElementById('an-rpt-years'), years);
+  const agg = anAggregate(_anYear);
+  const yy = `'${agg.year.slice(2)}년`;
+
+  // ① 전체 관리자 지각 누적도
+  const list = agg.persons.slice().sort((a,b)=> b.tot-a.tot || a.curCamp.localeCompare(b.curCamp,'ko') ||
+    AN_POS_ORDER.indexOf(a.curPos)-AN_POS_ORDER.indexOf(b.curPos) || a.name.localeCompare(b.name,'ko'));
+  const t1 = list.map((p,i) => `<tr>${anTd(i+1)}${anTd(anEsc(p.curCamp)+anCampTag(p),{bg:AN_CAM_BG,title:p.transfer?'전배: '+p.transTip:''})}${anTd(anEsc(p.curPos))}${anTd(anEsc(anShort(p.name))+anStatusTag(p.status)+anNote(p),{al:'left',title:p.joinNote})}${anTd(p.tot,{b:true,fg:p.tot>=10?'#FF0000':(p.tot===0?'#0070C0':'#000')})}</tr>`).join('');
+  const table1 = anTbl(`<tr>${anTh('순위')}${anTh('캠퍼스')}${anTh('직책')}${anTh('성명')}${anTh('횟수<br>('+yy+' 누적)')}</tr>${t1}`);
+  const zeroCamps = [...new Set(list.map(p=>p.curCamp))].filter(c => list.filter(p=>p.curCamp===c).every(p=>p.tot===0));
+  const zeroNote = zeroCamps.map(c=>`${yy} ${anEsc(c)} 관리자 전원 지각 없음`).join('<br>');
+  const headcnt = `총 ${list.length}명 (퇴사자 포함) / ${list.filter(p=>p.status!=='퇴사').length}명 (퇴사자 제외)`;
+
+  // ② 캠퍼스 지각 평균(%)
+  const rates = anCampRates(agg);
+  const t2 = rates.map(r => `<tr>${anTd(anEsc(r.c),{bg:AN_CAM_BG,al:'left'})}${anTd(r.avg==null?'-':anPct(r.avg),{b:true})}</tr>`).join('');
+  const table2 = anTbl(`<tr>${anTh('캠퍼스')}${anTh('지각 평균<br>(%)')}</tr>${t2}`);
+
+  // ③ 원장 평균 퇴근시간
+  const dir = agg.persons.filter(p=>p.curPos==='원장').sort((a,b)=>a.curCamp.localeCompare(b.curCamp,'ko')||a.name.localeCompare(b.name,'ko'));
+  const mh = Array.from({length:12},(_,i)=>anTh(String(i+1))).join('');
+  const t3 = dir.map(p => {
+    const os = p.os.reduce((a,b)=>a+b,0), oc = p.oc.reduce((a,b)=>a+b,0);
+    const cells = Array.from({length:12},(_,i)=>{ const m=i+1; const diff = p.camp[m] && p.camp[m]!==p.curCamp;
+      if (agg.recs[m] && !p.pres(m)) return anTd('',{bg:AN_GRAY,title:p.joinNote||'기록 없음'});
+      const avg = p.oc[m] ? p.os[m]/p.oc[m] : null, thr = anLateOut(p.camp[m]||p.curCamp);
+      const isLate = avg!=null && avg>=thr;
+      return anTd(avg!=null ? anFmtT(avg) : '', isLate ? {bg:AN_LATE_BG,b:true,title:'퇴근 늦음 (기준 '+anFmtT(thr)+' 이후)'+(diff?' · 전배 전: '+p.camp[m]:'')} : (diff?{bg:AN_TRANS_BG,title:'전배 전: '+p.camp[m]}:{})); }).join('');
+    const yAvg = oc ? os/oc : null, yLate = yAvg!=null && yAvg>=anLateOut(p.curCamp);
+    const mAvgR = Math.round(p.mAvg+1e-9);
+    const nameBg = p.tot===0 ? AN_BLUE : (mAvgR>=3 ? AN_RED : '');
+    return `<tr>${anTd(anEsc(p.curCamp)+anCampTag(p),{bg:AN_CAM_BG,title:p.transfer?'전배: '+p.transTip:''})}${anTd(anEsc(anShort(p.name))+anStatusTag(p.status)+anNote(p),{al:'left',bg:nameBg,title:p.joinNote})}${anTd(p.wdTot||'')}${cells}${anTd(oc?anFmtT(os/oc):'',yLate?{b:true,bg:AN_LATE_BG}:{b:true})}${anTd(mAvgR+'회',{b:true})}${anTd(p.rate==null?'':anPct(p.rate))}</tr>`;
+  }).join('');
+  const table3 = anTbl(`<tr>${anTh('캠퍼스',{rs:2})}${anTh('성명',{rs:2})}${anTh('근무일수',{rs:2})}${anTh('퇴근시간 (월평균)',{cs:12})}${anTh('퇴근시간<br>(연평균)',{rs:2})}${anTh('지각<br>월평균',{rs:2})}${anTh('지각률',{rs:2})}</tr><tr>${mh}</tr>${t3}`);
+
+  body.innerHTML = `${anWarn(agg)}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">
+      <button class="btn btn-ghost btn-sm" onclick="anCopy('an-rep-top')">📋 지각 누적도 · 캠퍼스 지각 평균 복사</button>
+      <button class="btn btn-ghost btn-sm" onclick="anCopy('an-rep-dir')">📋 원장 퇴근시간 복사</button>
+      <span style="font-size:11px;color:var(--text3);">● 파란 '전배'에 마우스를 올리면 전배 이력 · 노란 칸 = 전배 전 캠퍼스 근무 월</span>
+    </div>
+    <div class="cfg-card" style="padding:14px;overflow:auto;margin-bottom:18px;"><div id="an-rep-top">
+      <table style="border-collapse:separate;border-spacing:0;"><tr>
+        <td style="vertical-align:top;padding-right:28px;">
+          <div style="font-weight:bold;font-size:14px;margin-bottom:6px;">${yy} 전체 관리자 지각 누적도</div>
+          ${zeroNote?`<div style="font-size:13px;font-weight:bold;color:#0B6B2E;background:#E2F4E8;border:1px solid #0B6B2E;padding:5px 8px;margin-bottom:6px;line-height:1.6;">${zeroNote}</div>`:''}
+          <div style="font-size:12px;margin-bottom:6px;">${headcnt}</div>${table1}</td>
+        <td style="vertical-align:top;">
+          <div style="font-weight:bold;font-size:14px;margin-bottom:6px;">캠퍼스 ${yy} 지각 평균 (%)</div>${table2}
+          <div style="font-size:11px;color:#444;margin-top:6px;line-height:1.6;max-width:260px;white-space:normal;">※ 인원별 (지각 횟수 ÷ 유효 근무일)의 캠퍼스 평균</div></td>
+      </tr></table></div></div>
+    <div class="cfg-card" style="padding:14px;overflow:auto;"><div id="an-rep-dir">
+      <div style="font-weight:bold;font-size:14px;margin-bottom:6px;">${yy} 원장 평균 퇴근시간</div>${table3}
+      <div style="font-size:11px;color:#444;margin-top:6px;">※ 지각 월평균: 소수점 첫째 자리에서 반올림 · 이름칸 파랑 = 지각 없음, 빨강 = 월평균 3회 이상 · 회색 칸 = 기록 없음(입사/승진 전) · 주황 칸 = 퇴근이 유독 늦은 월 (POLY 22시, 매그넷 23시, 엠폴리 24시 이후) · 근무일수 기준(캠퍼스 방학, 개인 연반차, 기타 특이사항 제외) · CCTV 확인 완료 건은 정상 출퇴근으로 처리, 퇴근 기록이 없으면 기본 퇴근시간으로 계산</div></div></div>`;
+}
+
+// ───────── 캠퍼스별 데이터 ─────────
+function anMatrix(agg) {
   const cm = {};
   Object.keys(agg.recs).forEach(ms => (agg.recs[ms].results||[]).forEach(r => {
     if (r.type !== 'late') return;
     (cm[r.campus] = cm[r.campus] || Array(13).fill(0))[+ms]++;
   }));
-  const camps = Object.keys(cm).sort((a,b)=>a.localeCompare(b,'ko'));
+  const camps = sortCampuses(Object.keys(cm));
   const mhead = Array.from({length:12},(_,i)=>`<th>${i+1}월</th>`).join('');
   const mrows = camps.map(c => {
     const a = cm[c], tot = a.reduce((x,y)=>x+y,0);
     return `<tr><td style="font-weight:600;white-space:nowrap;">${anEsc(c)}</td>${a.slice(1).map((v,i)=>`<td style="text-align:center;color:${agg.recs[i+1]?(v?'var(--red)':'var(--text3)'):'var(--border)'};">${agg.recs[i+1]?v:'·'}</td>`).join('')}<td style="text-align:center;font-weight:700;">${tot}</td></tr>`;
   }).join('');
-  return `${anWarn(agg)}
-    <div style="font-size:13px;font-weight:600;margin:4px 0 8px;">월별 저장 현황 (${agg.year}년)</div>
-    <div class="cfg-card" style="padding:0;overflow:auto;margin-bottom:20px;"><table style="width:100%;">
-      <thead><tr><th>월</th><th>월별 기록</th><th>지각</th><th>근무시간미달</th><th>퇴근시간·근무일수</th><th>완료처리</th></tr></thead>
-      <tbody>${rows.join('')}</tbody></table></div>
-    <div style="font-size:13px;font-weight:600;margin:4px 0 8px;">캠퍼스별 월 지각 건수 (당시 기록 기준)</div>
+  return `<div style="font-size:13px;font-weight:600;margin:4px 0 8px;">캠퍼스별 월 지각 건수 (${agg.year}년 · 당시 기록 기준)</div>
     <div class="cfg-card" style="padding:0;overflow:auto;"><table style="width:100%;">
       <thead><tr><th>캠퍼스</th>${mhead}<th>합계</th></tr></thead>
       <tbody>${mrows || `<tr><td colspan="14" style="text-align:center;color:var(--text3);padding:20px;">지각 기록 없음</td></tr>`}</tbody></table></div>`;
 }
 
-function anReport(agg) {
+// 캠퍼스 1곳의 관리자 출퇴근 기록표 (월별 지각횟수·평균 지각시간 / 년 총횟수·지각률·평균 지각시간)
+function anCampBlock(agg, c) {
   const yy = `'${agg.year.slice(2)}년`;
-  const list = agg.persons.slice().sort((a,b)=> b.tot-a.tot || a.curCamp.localeCompare(b.curCamp,'ko') ||
-    AN_POS_ORDER.indexOf(a.curPos)-AN_POS_ORDER.indexOf(b.curPos) || a.name.localeCompare(b.name,'ko'));
-  const t1 = list.map((p,i) => `<tr>${anTd(i+1)}${anTd(anEsc(p.curCamp)+anCampTag(p),{bg:AN_CAM_BG,title:p.transfer?'전배: '+p.transTip:''})}${anTd(anEsc(p.curPos))}${anTd(anEsc(anShort(p.name))+anStatusTag(p.status),{al:'left'})}${anTd(p.tot,{b:true,fg:p.tot>=2?'#FF0000':'#000'})}</tr>`).join('');
-  const zeroCamps = [...new Set(list.map(p=>p.curCamp))].filter(c => list.filter(p=>p.curCamp===c).every(p=>p.tot===0));
-  const zeroNote = zeroCamps.length ? zeroCamps.map(c=>`${yy} ${anEsc(c)} 관리자 전원 지각 없음`).join('<br>') : '';
-  const table1 = anTbl(`<tr>${anTh('순위')}${anTh('캠퍼스')}${anTh('직책')}${anTh('성명')}${anTh('횟수<br>('+yy+' 누적횟수)')}</tr>${t1}`);
-
-  const dir = agg.persons.filter(p=>p.curPos==='원장').sort((a,b)=>a.curCamp.localeCompare(b.curCamp,'ko')||a.name.localeCompare(b.name,'ko'));
-  const mh = Array.from({length:12},(_,i)=>anTh(String(i+1))).join('');
-  const t2 = dir.map(p => {
-    const wd = p.wd.reduce((a,b)=>a+b,0), os = p.os.reduce((a,b)=>a+b,0), oc = p.oc.reduce((a,b)=>a+b,0);
-    const cells = Array.from({length:12},(_,i)=>{ const m=i+1; const diff = p.camp[m] && p.camp[m]!==p.curCamp;
-      return anTd(p.oc[m] ? anFmtT(p.os[m]/p.oc[m]) : '', diff?{bg:AN_TRANS_BG,title:'전배 전: '+p.camp[m]}:{}); }).join('');
-    return `<tr>${anTd(anEsc(p.curCamp)+anCampTag(p),{bg:AN_CAM_BG,title:p.transfer?'전배: '+p.transTip:''})}${anTd(anEsc(anShort(p.name))+anStatusTag(p.status),{al:'left'})}${anTd(wd||'')}${cells}${anTd(oc?anFmtT(os/oc):'',{b:true})}${anTd(p.pres?p.avgMonthly.toFixed(2):'')}</tr>`;
+  const ps = agg.persons.filter(p=>p.curCamp===c).sort((a,b)=>AN_POS_ORDER.indexOf(a.curPos)-AN_POS_ORDER.indexOf(b.curPos)||a.name.localeCompare(b.name,'ko'));
+  const mh1 = Array.from({length:12},(_,i)=>anTh(`${i+1}월`,{cs:2})).join('');
+  const mh2 = Array.from({length:12},()=>anTh('횟수')+anTh('평균')).join('');
+  let rateSum = 0, rateN = 0, totAll = 0, minAll = 0;
+  const body = ps.map(p => {
+    const cells = Array.from({length:12},(_,i)=>{
+      const m=i+1, has = !!agg.recs[m];
+      const diff = has && p.camp[m] && p.camp[m]!==c;
+      const o = diff ? {bg:AN_TRANS_BG,title:'전배 전: '+p.camp[m]} : {};
+      if (!has) return anTd('·',{fg:'#bbb'}) + anTd('·',{fg:'#bbb'});
+      if (!p.pres(m)) { const g={bg:AN_GRAY,title:p.joinNote||'기록 없음'}; return anTd('',g)+anTd('',g); }
+      return anTd(p.late[m],{...o,fg:p.late[m]?'#c00':'#000'}) + anTd(p.late[m]?anMin(p.lm[m]/p.late[m]):'',o);
+    }).join('');
+    if (p.rate != null) { rateSum += p.rate; rateN++; }
+    totAll += p.tot; minAll += p.totMin;
+    return `<tr>${anTd(anEsc(p.curPos))}${anTd(anEsc(anShort(p.name))+anStatusTag(p.status)+anCampTag(p)+anNote(p),{al:'left',title:[p.transfer?'전배: '+p.transTip:'',p.joinNote].filter(Boolean).join(' / ')})}${cells}${anTd(p.tot,{b:true})}${anTd(p.rate==null?'':anPct(p.rate),{title:'지각 횟수 ÷ 유효 근무일'})}${anTd(p.tot?anMin(p.avgMin):'')}</tr>`;
   }).join('');
-  const table2 = anTbl(`<tr>${anTh('캠퍼스',{rs:2})}${anTh('성명',{rs:2})}${anTh('근무일수',{rs:2})}${anTh('퇴근시간 (월평균)',{cs:12})}${anTh('퇴근시간<br>(연평균)',{rs:2})}${anTh('지각횟수<br>(월평균)',{rs:2})}</tr><tr>${mh}</tr>${t2}`);
-  return `${anWarn(agg)}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-      <button class="btn btn-ghost btn-sm" onclick="anCopy('an-rep1')">📋 지각 누적도 복사</button>
-      <button class="btn btn-ghost btn-sm" onclick="anCopy('an-rep2')">📋 원장 퇴근시간 복사</button>
-      <span style="font-size:11px;color:var(--text3);align-self:center;">● 파란 '전배' 표시에 마우스를 올리면 전배 이력이 보입니다 · 노란 칸 = 전배 전 캠퍼스 근무 월</span>
-    </div>
-    <div class="cfg-card" style="padding:14px;overflow:auto;margin-bottom:18px;"><div id="an-rep1">
-      <div style="font-weight:bold;font-size:14px;margin-bottom:6px;">${yy} 전체 관리자 지각 누적도</div>${table1}
-      <div style="font-size:11px;color:#444;margin-top:6px;line-height:1.6;">${zeroNote}</div></div></div>
-    <div class="cfg-card" style="padding:14px;overflow:auto;"><div id="an-rep2">
-      <div style="font-weight:bold;font-size:14px;margin-bottom:6px;">${yy} 원장 평균 퇴근시간</div>${table2}
-      <div style="font-size:11px;color:#444;margin-top:6px;">※ 근무일수 기준(캠퍼스 방학, 개인 연반차, 기타 특이사항 제외) · CCTV 확인 완료 건은 정상 출퇴근으로 처리, 퇴근 기록이 없으면 기본 퇴근시간으로 계산</div></div></div>`;
+  const foot = `<tr>${anTd('캠퍼스 연평균',{cs:26,al:'right',b:true,bg:AN_CAM_BG})}${anTd(totAll,{b:true,bg:AN_CAM_BG})}${anTd(rateN?anPct(rateSum/rateN):'',{b:true,bg:AN_CAM_BG})}${anTd(totAll?anMin(minAll/totAll):'',{b:true,bg:AN_CAM_BG})}</tr>`;
+  return `<div style="font-weight:bold;font-size:14px;margin-bottom:6px;">${yy} ${anEsc(c)} 관리자 출퇴근 기록</div>
+    ${anTbl(`<tr>${anTh('직책',{rs:2})}${anTh('성명',{rs:2})}${mh1}${anTh('년 총<br>횟수',{rs:2})}${anTh('년 지각률<br>(%)',{rs:2})}${anTh('년 평균<br>지각시간',{rs:2})}</tr><tr>${mh2}</tr>${body}${foot}`)}
+    <div style="font-size:11px;color:#444;margin-top:6px;">※ 지각률 = 지각 횟수 ÷ 유효 근무일(연차·반차·휴일 등 제외) · 노란 칸 = 전배 전 캠퍼스 근무 월 · 회색 칸 = 기록 없음 · ★ = 입사/승진 월 (마우스를 올리면 안내)</div>`;
 }
 
-function anDetail(agg) {
-  const camps = [...new Set(agg.persons.map(p=>p.curCamp))].filter(Boolean).sort((a,b)=>a.localeCompare(b,'ko'));
-  _anCampList = camps;
+function anSubBar(items, cur, fn) {
+  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid var(--border);">`+
+    items.map(([k,l])=>`<button class="btn btn-sm ${k===cur?'btn-primary':'btn-ghost'}" onclick="${fn}('${k}')">${l}</button>`).join('')+`</div>`;
+}
+
+function anSelectView(agg, camps) {
   if (!_anSelCampus) _anSelCampus = new Set(camps);
   const chips = camps.map((c,i)=>`<label style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border:1px solid var(--border);border-radius:99px;font-size:12px;cursor:pointer;background:${_anSelCampus.has(c)?'var(--green-lt)':'var(--white)'};">
     <input type="checkbox" ${_anSelCampus.has(c)?'checked':''} onchange="anToggleCampus(${i},this.checked)">${anEsc(c)}</label>`).join(' ');
-  const yy = `'${agg.year.slice(2)}년`;
   const sel = camps.filter(c=>_anSelCampus.has(c));
-  const blocks = sel.map((c,ci) => {
-    const ps = agg.persons.filter(p=>p.curCamp===c).sort((a,b)=>AN_POS_ORDER.indexOf(a.curPos)-AN_POS_ORDER.indexOf(b.curPos)||a.name.localeCompare(b.name,'ko'));
-    const sub = _anShowMin ? 2 : 1;
-    const mh1 = Array.from({length:12},(_,i)=>anTh(`${i+1}월`,{cs:sub})).join('');
-    const mh2 = _anShowMin ? Array.from({length:12},()=>anTh('횟수')+anTh('평균<br>(분)')).join('') : '';
-    let rateSum = 0, rateN = 0;
-    const body = ps.map(p => {
-      const cells = Array.from({length:12},(_,i)=>{
-        const m=i+1, has = !!agg.recs[m];
-        const diff = has && p.camp[m] && p.camp[m]!==c;
-        const o = diff ? {bg:AN_TRANS_BG,title:'전배 전: '+p.camp[m]} : {};
-        if (!has) return anTd('·',{fg:'#bbb'}) + (_anShowMin?anTd('·',{fg:'#bbb'}):'');
-        return anTd(p.late[m],{...o,fg:p.late[m]?'#c00':'#000'}) + (_anShowMin?anTd(p.late[m]?Math.round(p.lm[m]/p.late[m]):'',o):'');
-      }).join('');
-      const rate = p.avgMonthly/26.125; if (p.pres) { rateSum += rate; rateN++; }
-      return `<tr>${anTd(anEsc(p.curPos))}${anTd(anEsc(anShort(p.name))+anStatusTag(p.status)+anCampTag(p),{al:'left',title:p.transfer?'전배: '+p.transTip:''})}${cells}${anTd(p.tot,{b:true})}${anTd(p.pres?p.avgMonthly.toFixed(2):'')}${anTd(p.tot?p.avgMin.toFixed(1):'')}${anTd(p.pres?(rate*100).toFixed(1)+'%':'',{title:'월평균 ÷ 26.125일'})}</tr>`;
-    }).join('');
-    const foot = `<tr>${anTd('캠퍼스 연평균(지각률)',{cs:2+12*sub+3,al:'right',b:true,bg:AN_CAM_BG})}${anTd(rateN?(rateSum/rateN*100).toFixed(1)+'%':'',{b:true,bg:AN_CAM_BG})}</tr>`;
-    const id = `an-camp-${ci}`;
-    return `<div class="cfg-card" style="padding:14px;overflow:auto;margin-bottom:16px;">
+  const blocks = sel.map((c,ci) => `<div class="cfg-card" style="padding:14px;overflow:auto;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
         <div style="font-weight:700;">🏫 ${anEsc(c)}</div>
-        <button class="btn btn-ghost btn-sm" onclick="anCopy('${id}')">📋 이 캠퍼스 복사</button></div>
-      <div id="${id}"><div style="font-weight:bold;font-size:14px;margin-bottom:6px;">${yy} ${anEsc(c)} 관리자 출퇴근 기록</div>
-      ${anTbl(`<tr>${anTh('직책',{rs:_anShowMin?2:1})}${anTh('성명',{rs:_anShowMin?2:1})}${mh1}${anTh('총횟수',{rs:_anShowMin?2:1})}${anTh('월평균',{rs:_anShowMin?2:1})}${anTh('평균 지각<br>시간(분)',{rs:_anShowMin?2:1})}${anTh('전체 평균',{rs:_anShowMin?2:1})}</tr>${_anShowMin?`<tr>${mh2}</tr>`:''}${body}${foot}`)}
-      <div style="font-size:11px;color:#444;margin-top:6px;">※ 노란 칸 = 전배 전 캠퍼스 근무 월 (마우스를 올리면 캠퍼스명 표시)</div></div></div>`;
-  }).join('');
-  return `${anWarn(agg)}
-    <div class="cfg-card" style="padding:12px 14px;margin-bottom:14px;">
+        <button class="btn btn-ghost btn-sm" onclick="anCopy('an-camp-${ci}')">📋 이 캠퍼스 복사</button></div>
+      <div id="an-camp-${ci}">${anCampBlock(agg,c)}</div></div>`).join('');
+  return `<div class="cfg-card" style="padding:12px 14px;margin-bottom:14px;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
         <span style="font-size:13px;font-weight:600;">캠퍼스 선택</span>
         <button class="btn btn-ghost btn-sm" onclick="anSelAll(true)">전체 선택</button>
         <button class="btn btn-ghost btn-sm" onclick="anSelAll(false)">전체 해제</button>
-        <label style="font-size:12px;margin-left:8px;"><input type="checkbox" ${_anShowMin?'checked':''} onchange="_anShowMin=this.checked;renderAnnual()"> 월별 평균 지각시간(분) 함께 보기</label>
         <button class="btn btn-primary btn-sm" style="margin-left:auto;" onclick="anCopyAllSel()" ${sel.length?'':'disabled'}>📋 선택한 ${sel.length}개 캠퍼스 모두 복사</button>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">${chips}</div></div>
-    <div id="an-detail-all">${blocks || `<div class="empty"><h3>캠퍼스를 선택해주세요</h3></div>`}</div>`;
+    ${blocks || `<div class="empty"><h3>캠퍼스를 선택해주세요</h3></div>`}`;
 }
 
-function anToggleCampus(i, on) { if (on) _anSelCampus.add(_anCampList[i]); else _anSelCampus.delete(_anCampList[i]); renderAnnual(); }
-function anSelAll(on) { _anSelCampus = new Set(on ? _anCampList : []); renderAnnual(); }
+function anMailView(agg, c) {
+  const yy = `'${agg.year.slice(2)}년`;
+  const subject = `[인사팀] ${yy} ${c} 관리자 근태 기록 공유 드립니다.`;
+  const P = 'style="margin:0 0 10px;font-family:\'맑은 고딕\',\'Noto Sans KR\',sans-serif;font-size:13px;line-height:1.7;"';
+  return `<div style="max-width:100%;display:flex;flex-direction:column;gap:12px;">
+    <div style="display:flex;align-items:center;gap:8px;background:var(--white);border:1px solid var(--border);border-radius:8px;padding:10px 14px;">
+      <span style="font-size:12px;font-weight:700;color:var(--text2);white-space:nowrap;">📌 제목</span>
+      <span id="an-mail-subject" style="flex:1;font-size:13px;font-weight:500;">${anEsc(subject)}</span>
+      <button class="btn btn-ghost btn-sm" onclick="anCopySubject()">📋 제목 복사</button></div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-size:13px;font-weight:700;">📄 본문 미리보기</span><span style="flex:1;"></span>
+      <button class="btn btn-primary btn-sm" onclick="anCopy('an-mail-body')">📋 본문 복사</button></div>
+    <div class="cfg-card" style="padding:18px 22px;overflow:auto;"><div id="an-mail-body">
+      <p ${P}>안녕하세요 원장님,<br>인사팀 이윤지 대리입니다.</p>
+      <p ${P}>${yy} ${anEsc(c)} 관리자 출퇴근 기록을 공유 드립니다.</p>
+      ${anCampBlock(agg,c)}
+      <p ${P} style="margin-top:12px;">확인 후 문의사항이 있으시면 말씀 부탁 드립니다.<br>감사합니다.</p>
+    </div></div></div>`;
+}
+
+function renderAnnualCampus() {
+  const years = anYears(), body = document.getElementById('an-camp-body');
+  if (!body) return;
+  if (!years.length) { document.getElementById('an-camp-years').innerHTML=''; document.getElementById('an-camp-list').innerHTML=''; body.innerHTML = anEmpty(); return; }
+  anYearBar(document.getElementById('an-camp-years'), years);
+  const agg = anAggregate(_anYear);
+  const camps = sortCampuses([...new Set(agg.persons.map(p=>p.curCamp))].filter(Boolean));
+  _anCampList = camps;
+  if (_anCampSel !== '전체' && !camps.includes(_anCampSel)) _anCampSel = '전체';
+  document.getElementById('an-camp-list').innerHTML = ['전체', ...camps].map(c =>
+    `<div class="cp-item ${_anCampSel===c?'active':''}" onclick="anPickCampus(${c==='전체'?-1:camps.indexOf(c)})"><div class="cp-dot"></div><span>${anEsc(c)}</span></div>`).join('');
+  if (_anCampSel === '전체') {
+    const bar = anSubBar([['matrix','📊 캠퍼스별 월 지각 건수 표'],['select','🏫 캠퍼스 선택']], _anSubAll, 'anSetSubAll');
+    body.innerHTML = anWarn(agg) + bar + (_anSubAll==='matrix' ? anMatrix(agg) : anSelectView(agg, camps));
+  } else {
+    const bar = anSubBar([['record','📋 관리자 출퇴근 기록'],['mail','✉ 이메일 발송']], _anSubOne, 'anSetSubOne');
+    body.innerHTML = anWarn(agg) + bar + (_anSubOne==='record'
+      ? `<div class="cfg-card" style="padding:14px;overflow:auto;"><div style="display:flex;justify-content:flex-end;margin-bottom:8px;"><button class="btn btn-ghost btn-sm" onclick="anCopy('an-camp-rec')">📋 복사</button></div><div id="an-camp-rec">${anCampBlock(agg,_anCampSel)}</div></div>`
+      : anMailView(agg,_anCampSel));
+  }
+}
+function anPickCampus(i) { _anCampSel = i<0 ? '전체' : _anCampList[i]; renderAnnualCampus(); }
+function anSetSubAll(k) { _anSubAll = k; renderAnnualCampus(); }
+function anSetSubOne(k) { _anSubOne = k; renderAnnualCampus(); }
+function anToggleCampus(i, on) { if (on) _anSelCampus.add(_anCampList[i]); else _anSelCampus.delete(_anCampList[i]); renderAnnualCampus(); }
+function anSelAll(on) { _anSelCampus = new Set(on ? _anCampList : []); renderAnnualCampus(); }
 function anCopyAllSel() { anCopy(_anCampList.filter(c=>_anSelCampus.has(c)).map((c,i)=>'an-camp-'+i)); }
+async function anCopySubject() {
+  const text = document.getElementById('an-mail-subject')?.textContent || '';
+  try { await navigator.clipboard.writeText(text); showToast('✅ 제목이 복사됐습니다','ok'); }
+  catch(e) { const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showToast('✅ 제목 복사 완료','ok'); }
+}
 async function anCopy(ids) {
   const els = (Array.isArray(ids) ? ids : [ids]).map(i=>document.getElementById(i)).filter(Boolean);
   if (!els.length) return;
