@@ -4121,15 +4121,7 @@ function renderAnnualReport() {
 
   // ② 캠퍼스 지각 평균(%)
   const rates = anCampRates(agg);
-  const maxR = Math.max(0.05, ...rates.map(r=>r.avg||0));
-  const BARW = 200;
-  const t2 = rates.map(r => {
-    const w = r.avg ? Math.max(2, Math.round(BARW * r.avg / maxR)) : 0;
-    const col = r.avg==null ? '#ccc' : (r.avg/maxR>=0.66 ? '#E8590C' : (r.avg/maxR>=0.33 ? '#F59F00' : '#FFC966'));
-    const bar = w ? `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;"><tr><td width="${w}" bgcolor="${col}" style="width:${w}px;height:16px;background:${col};font-size:1px;line-height:16px;">&nbsp;</td></tr></table>` : '';
-    return `<tr>${anTd(anEsc(r.c),{bg:AN_CAM_BG,al:'left'})}<td style="border:1px solid #000;padding:4px 7px;width:${BARW+4}px;text-align:left;">${bar}</td>${anTd(r.avg==null?'-':anPct(r.avg),{b:true,al:'right'})}</tr>`;
-  }).join('');
-  const table2 = anTbl(`<tr>${anTh('캠퍼스')}${anTh('지각률 그래프')}${anTh('지각 평균<br>(%)')}</tr>${t2}`);
+  const table2 = anRateChart(rates);
 
   // ③ 원장 평균 퇴근시간
   const dir = agg.persons.filter(p=>p.curPos==='원장').sort((a,b)=>a.curCamp.localeCompare(b.curCamp,'ko')||a.name.localeCompare(b.name,'ko'));
@@ -4313,11 +4305,55 @@ async function anCopySubject() {
   try { await navigator.clipboard.writeText(text); showToast('✅ 제목이 복사됐습니다','ok'); }
   catch(e) { const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showToast('✅ 제목 복사 완료','ok'); }
 }
+// 캠퍼스 지각 평균(%) 가로 막대그래프 (SVG)
+function anRateChart(rates) {
+  const rows = rates.filter(r=>r.avg!=null), nul = rates.length - rows.length;
+  const maxV = Math.max(0.01, ...rows.map(r=>r.avg)) * 100;
+  const step = [1,2,5,10,20,50].find(x => maxV/x <= 5) || 100;
+  const niceMax = Math.max(step, Math.ceil(maxV/step)*step);
+  const L=118, R=56, T=14, RH=24, B=26, PW=300, W=L+PW+R, H=T+rows.length*RH+B;
+  const xs = v => L + PW*v/niceMax;
+  let g = '';
+  for (let t=0; t<=niceMax; t+=step) {
+    g += `<line x1="${xs(t)}" y1="${T}" x2="${xs(t)}" y2="${H-B}" stroke="${t?'#E3E3E3':'#888'}" stroke-width="1"/><text x="${xs(t)}" y="${H-B+14}" font-size="10" fill="#666" text-anchor="middle">${t}%</text>`;
+  }
+  rows.forEach((r,i) => {
+    const y = T + i*RH, v = r.avg*100, w = Math.max(v?2:0, PW*v/niceMax);
+    const ratio = v/niceMax, col = ratio>=0.66 ? '#E8590C' : (ratio>=0.33 ? '#F59F00' : '#FFC966');
+    g += `<text x="${L-8}" y="${y+RH/2+4}" font-size="12" fill="#222" text-anchor="end">${anEsc(r.c)}</text>`
+       + `<rect x="${L}" y="${y+4}" width="${w}" height="${RH-8}" rx="2" fill="${col}"/>`
+       + `<text x="${L+w+6}" y="${y+RH/2+4}" font-size="11" font-weight="700" fill="#222">${v.toFixed(1)}%</text>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="'Malgun Gothic','맑은 고딕','Noto Sans KR',sans-serif" style="display:block;max-width:100%;"><rect width="${W}" height="${H}" fill="#fff"/>${g}</svg>`
+    + (nul ? `<div style="font-size:11px;color:#666;margin-top:4px;">※ 데이터 없는 캠퍼스 ${nul}곳 제외</div>` : '');
+}
+function anSvgToPng(svg) {
+  return new Promise(res => {
+    try {
+      const w = svg.viewBox.baseVal.width, h = svg.viewBox.baseVal.height;
+      const img = new Image();
+      img.onload = () => { const c = document.createElement('canvas'); c.width = w*2; c.height = h*2;
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height);
+        res({url:c.toDataURL('image/png'), w, h}); };
+      img.onerror = () => res(null);
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    } catch(e) { res(null); }
+  });
+}
 async function anCopy(ids) {
   const els = (Array.isArray(ids) ? ids : [ids]).map(i=>document.getElementById(i)).filter(Boolean);
   if (!els.length) return;
   const el = els[0];
-  const html = `<div style="font-family:'맑은 고딕','Noto Sans KR',sans-serif;font-size:13px;">${els.map(e=>e.innerHTML).join('<br><br>')}</div>`;
+  const parts = [];
+  for (const e of els) {
+    const cl = e.cloneNode(true), orig = e.querySelectorAll('svg'), cs = cl.querySelectorAll('svg');
+    for (let n=0; n<orig.length; n++) {
+      const png = await anSvgToPng(orig[n]);
+      if (png) { const im = document.createElement('img'); im.src = png.url; im.width = png.w; im.height = png.h; im.style.width = png.w+'px'; cs[n].replaceWith(im); }
+    }
+    parts.push(cl.innerHTML);
+  }
+  const html = `<div style="font-family:'맑은 고딕','Noto Sans KR',sans-serif;font-size:13px;">${parts.join('<br><br>')}</div>`;
   const plain = els.map(e=>e.innerText).join('\n\n');
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html],{type:'text/html'}), 'text/plain': new Blob([plain],{type:'text/plain'}) })]);
