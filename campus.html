@@ -1661,6 +1661,8 @@ function t2m(t) {
 }
 
 // 이름 정규화: 앞뒤 공백 제거, 괄호 영문명 포함 비교용
+// 표시용 이름: 앞의 [직책] 및 뒤의 (숫자) 제거
+function dispName(n) { return (n||'').replace(/^\s*\[[^\]]*\]\s*/,'').replace(/\s*\(\d+\)\s*$/,'').trim(); }
 function normName(n) { return (n||'').trim().replace(/\s+/g,' '); }
 function empNameMatch(eName, rowName) {
   const en = normName(eName), rn = normName(rowName);
@@ -2231,7 +2233,7 @@ function renderResultTable() {
     tbody.innerHTML = slice.map(r => {
       const ws = r.workMins!==null ? `<span class="mono">${(r.workMins/60).toFixed(1)}h</span>` : '-';
       return `<tr>
-        <td>${r.campus}</td><td>${r.name}</td>
+        <td>${r.campus}</td><td>${dispName(r.name)}</td>
         <td><span class="chip chip-gray">${r.position}</span></td>
         <td class="mono">${r.date}</td>
         <td class="mono">${r.checkIn}</td><td class="mono">${r.checkOut}</td>
@@ -2483,7 +2485,7 @@ function renderEarlyoutTable() {
     const hrs = r.workMins != null ? (r.workMins/60).toFixed(1)+'h' : '-';
     return `<tr>
       <td>${r.campus}</td>
-      <td style="font-weight:600;">${r.name}</td>
+      <td style="font-weight:600;">${dispName(r.name)}</td>
       <td style="color:var(--text2);">${r.position||''}</td>
       <td class="mono">${r.date}</td>
       <td class="mono">${r.checkIn||'-'}</td>
@@ -2520,7 +2522,7 @@ function renderCCTVTable() {
     tbody.innerHTML = slice.map((r, i) => {
       const realIdx = RESULTS.indexOf(r);
       return `<tr>
-        <td>${r.campus}</td><td>${r.name}</td>
+        <td>${r.campus}</td><td>${dispName(r.name)}</td>
         <td><span class="chip chip-gray">${r.position}</span></td>
         <td class="mono">${r.date}</td>
         <td><span class="chip chip-red">${r.note}</span></td>
@@ -2857,7 +2859,7 @@ function refreshReport() {
     if (!entries.length) return '<span style="color:var(--text3);font-size:12px;">해당없음</span>';
     return `<div class="rpt-names">${entries.map(([name, cnt]) =>
       `<div class="rpt-name-item">
-        <span>${name}</span>
+        <span>${dispName(name)}</span>
         <span class="rpt-cnt">${cnt}회</span>
       </div>`
     ).join('')}</div>`;
@@ -3018,7 +3020,7 @@ function renderDisciplinePanel() {
   const DISC_LABELS = ['경고','1차 징계','2차 징계','3차 징계'];
 
   // 이름 파싱: " (" 이전까지만 표시
-  const shortName = n => n.includes(' (') ? n.slice(0, n.indexOf(' (')) : n;
+  const shortName = n => { n = dispName(n); return n.includes(' (') ? n.slice(0, n.indexOf(' (')) : n; };
 
   // HISTORY에서 DISCIPLINE_START 이후 기록만 수집
   const validRecs = (HISTORY || []).filter(h => h.monthKey >= DISCIPLINE_START);
@@ -3203,7 +3205,7 @@ function renderDisciplinePanel() {
 // ── 징계 배정 모달 ──
 function openDiscAssign(monthKey) {
   const DISC_LABELS = ['경고','1차 징계','2차 징계','3차 징계'];
-  const shortName = n => n.includes(' (') ? n.slice(0, n.indexOf(' (')) : n;
+  const shortName = n => { n = dispName(n); return n.includes(' (') ? n.slice(0, n.indexOf(' (')) : n; };
 
   const DISCIPLINE_START = '2026-09';
   const rec = (HISTORY||[]).find(h=>h.monthKey===monthKey);
@@ -3579,7 +3581,7 @@ function downloadReportPDF() {
     }
 
     // 이름에서 "(" 이전 부분만 추출
-    const trimName = n => n.includes('(') ? n.slice(0, n.indexOf('(')).trim() : n.trim();
+    const trimName = n => { n = dispName(n); return n.includes('(') ? n.slice(0, n.indexOf('(')).trim() : n.trim(); };
 
     // 지각: 이름(횟수)
     const lateMap = {};
