@@ -63,8 +63,8 @@ window.fbSignOut=async()=>{
 
 // 권한별 허용 탭
 const ROLE_TABS={
-  owner:['upload','gw','late','ot','early','absent','missin','missout','report','staff','holidays','records','guide'],
-  admin:['late','ot','early','absent','missin','missout','report','records','guide'],
+  owner:['upload','gw','late','ot','early','absent','missin','missout','report','staff','holidays','records','guide','annual'],
+  admin:['late','ot','early','absent','missin','missout','report','records','guide','annual'],
   report:['report','records','guide'],
 };
 window.ROLE_TABS=ROLE_TABS;
@@ -333,6 +333,7 @@ table.dt tr.group-hdr td{background:#eff6ff;font-weight:600;font-size:11px;color
   <button class="nav-item" id="nav-holidays" onclick="sw('holidays')"><span class="nav-ico">📅</span>공휴일관리</button>
   <button class="nav-item" id="nav-records" onclick="sw('records')"><span class="nav-ico">💾</span>월별 기록</button>
   <button class="nav-item" id="nav-guide" onclick="sw('guide')"><span class="nav-ico">📖</span>수당기준</button>
+  <button class="nav-item" id="nav-annual" onclick="sw('annual')"><span class="nav-ico">📈</span>1년 누적</button>
   <div class="sidebar-footer">
     <div id="user-name" style="color:rgba(255,255,255,.9);font-size:12px;font-weight:700;margin-bottom:2px"></div>
     <div id="user-email" style="color:rgba(255,255,255,.4);font-size:10px;margin-bottom:3px;word-break:break-all"></div>
@@ -742,6 +743,32 @@ table.dt tr.group-hdr td{background:#eff6ff;font-weight:600;font-size:11px;color
     🔧 관리자 — 근태현황 탭 전체 (파일 업로드·그룹웨어·직원관리 제외)<br>
     📊 리포트 — 보고자료·수당기준만 접근
   </div></div>
+</div>
+
+<!-- ════ 1년 누적 ════ -->
+<div class="panel" id="panel-annual">
+  <div class="tw">
+    <div class="th2">
+      <div class="th2-title">📈 1년 누적 (지각 · 격려수당)</div>
+      <select id="annual-year" onchange="annualLoad()" style="padding:5px 8px;border:1px solid var(--bdr);border-radius:6px;font-size:12px"></select>
+      <select id="annual-sort" onchange="annualRender()" style="padding:5px 8px;border:1px solid var(--bdr);border-radius:6px;font-size:12px">
+        <option value="dept">정렬: 부서·이름순</option>
+        <option value="late">정렬: 지각 많은 순</option>
+        <option value="ot">정렬: 수당 많은 순</option>
+      </select>
+      <button class="btn btn-s" style="padding:5px 12px;font-size:12px" onclick="annualLoad()">🔄 새로고침</button>
+      <span id="annual-msg" style="font-size:11px;color:#16a34a"></span>
+    </div>
+    <div id="annual-status" style="padding:10px 16px;font-size:12px;color:#475569;line-height:1.7">월 기록을 불러오는 중…</div>
+  </div>
+  <div class="tw">
+    <div class="th2"><div class="th2-title">⏰ 지각 횟수 누적</div><button class="btn btn-s" style="margin-left:auto;padding:5px 12px;font-size:12px" onclick="annualCopy('late')">📋 표 복사</button></div>
+    <div id="annual-late-wrap" style="overflow-x:auto;padding:12px 16px"></div>
+  </div>
+  <div class="tw">
+    <div class="th2"><div class="th2-title">💰 야근 · 격려수당 누적 (원)</div><button class="btn btn-s" style="margin-left:auto;padding:5px 12px;font-size:12px" onclick="annualCopy('ot')">📋 표 복사</button></div>
+    <div id="annual-ot-wrap" style="overflow-x:auto;padding:12px 16px"></div>
+  </div>
 </div>
 
 <!-- ════ 수당기준 ════ -->
@@ -1161,11 +1188,236 @@ async function loadRecordAndGo(key){
 window.loadRecordAndGo=loadRecordAndGo;
 
 // ══════════════════════════════════════════
+//  1년 누적 (지각 / 격려수당) — 저장된 월 기록(records/rawrows) 기반, 읽기 전용 집계
+// ══════════════════════════════════════════
+let annualData=null,annualBusy=false;
+function annualEsc(v){return String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function annualBlankGW(){return{outDays:new Set(),leaveDays:new Map(),leaveDays2:new Map(),otList:[],manualOT:[],memo:'',_pickerDay:null,manualTimes:{}};}
+function annualMapOf(v){return Array.isArray(v)?new Map(v.map(([d,t])=>[+d,t])):new Map(Object.entries(v||{}).map(([d,t])=>[+d,t]));}
+
+// 한 달 계산 (동기 실행 — 전역 상태를 바꿨다가 finally에서 반드시 복원)
+function annualCalcMonth(rec,key,rawJson){
+  const out={ot:{},otCnt:{},late:{},lateOK:false};
+  // 격려수당: 월 기록의 otList + manualOT 합산 (기존 보고자료 calcSummary와 동일 산식)
+  Object.entries(rec.gw||{}).forEach(([nm,g])=>{
+    let pay=0,cnt=0;
+    (g.otList||[]).forEach(i=>{pay+=i.pay||0;cnt++;});
+    (g.manualOT||[]).forEach(i=>{const p=i.pay||0;if(p!==0){pay+=p;cnt++;}});
+    out.ot[nm]=pay;out.otCnt[nm]=cnt;
+  });
+  if(!rawJson) return out;
+  let rows;try{rows=JSON.parse(rawJson);}catch(e){return out;}
+  if(!Array.isArray(rows)||!rows.length) return out;
+
+  const [y,m]=key.split('-').map(Number);
+  const bak={rawRows,empData,analysed,CY,CM,CMAX};
+  const hqOrig=HQ.slice(), hqSnap=HQ.map(s=>({...s}));
+  const gwBak=Object.assign({},GW);
+  try{
+    // 월 기록의 직원 상태를 loadRecord와 동일하게 적용
+    (rec.staff||[]).forEach(sv=>{
+      let s=HQ.find(x=>x.name===sv.name);
+      if(!s){s={name:sv.name,rank:sv.rank||'사원',dept:sv.dept||'',fixedOut:!!sv.fixedOut,noData:!!sv.noData,resigned:!!sv.resigned,hidden:!!sv.hidden,resignDate:sv.resignDate||'',joinDate:sv.joinDate||''};HQ.push(s);}
+      else{s.rank=sv.rank||s.rank;s.dept=sv.dept||s.dept||'';s.resigned=!!sv.resigned;s.hidden=!!sv.hidden;s.fixedOut=sv.fixedOut!==undefined?!!sv.fixedOut:s.fixedOut;s.resignDate=sv.resignDate||s.resignDate||'';s.joinDate=sv.joinDate||s.joinDate||'';}
+    });
+    Object.keys(GW).forEach(k=>delete GW[k]);
+    HQ.forEach(s=>{GW[s.name]=annualBlankGW();});
+    Object.entries(rec.gw||{}).forEach(([nm,g])=>{
+      if(!GW[nm]) GW[nm]=annualBlankGW();
+      GW[nm].outDays=new Set(g.outDays||[]);
+      GW[nm].leaveDays=annualMapOf(g.leaveDays);
+      GW[nm].leaveDays2=annualMapOf(g.leaveDays2);
+      GW[nm].otList=(g.otList||[]).map(x=>({...x}));
+      GW[nm].manualOT=(g.manualOT||[]).map(x=>({...x}));
+      GW[nm].memo=g.memo||'';
+      GW[nm].manualTimes=g.manualTimes||{};
+    });
+    CY=y;CM=m;CMAX=new Date(y,m,0).getDate();
+    rawRows=rows;analysed=null;
+    doAnalyse(true);
+    if(analysed&&analysed.y===y&&analysed.m===m){
+      analysed.lateList.forEach(r=>{out.late[r.name]=(out.late[r.name]||0)+1;});
+      out.lateOK=true;
+    }
+  }catch(e){
+    console.warn('1년 누적 월 계산 실패:',key,e);
+  }finally{
+    rawRows=bak.rawRows;empData=bak.empData;analysed=bak.analysed;CY=bak.CY;CM=bak.CM;CMAX=bak.CMAX;
+    HQ.length=0;
+    hqOrig.forEach((s,i)=>{Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,hqSnap[i]);HQ.push(s);});
+    Object.keys(GW).forEach(k=>delete GW[k]);
+    Object.assign(GW,gwBak);
+  }
+  return out;
+}
+
+function annualInit(){
+  const sel=document.getElementById('annual-year');
+  if(sel&&!sel.options.length){
+    const cy=new Date().getFullYear();
+    for(let y=cy;y>=cy-3;y--){const o=document.createElement('option');o.value=y;o.textContent=y+'년';sel.appendChild(o);}
+  }
+  if(!annualData) annualLoad();
+}
+
+async function annualLoad(){
+  if(annualBusy) return;
+  const sel=document.getElementById('annual-year');if(!sel||!sel.value) return;
+  annualBusy=true;
+  const st=document.getElementById('annual-status');
+  if(st) st.textContent='월 기록을 불러오는 중…';
+  try{
+    const y=+sel.value;
+    const allRec=await window.fsList('records');
+    const mons=[];
+    for(let m=1;m<=12;m++){
+      const key=y+'-'+String(m).padStart(2,'0');
+      const rec=allRec[key]||null;
+      let raw=null;
+      if(rec){
+        try{const sv=await window.fsGet('rawrows/'+key);if(sv&&sv.rows) raw=sv.rows;}catch(e){console.warn('rawrows 로드 실패:',key,e);}
+      }
+      mons.push({m,key,rec,raw});
+    }
+    // 전역 상태를 건드리는 계산은 await 없이 한 번에 처리
+    mons.forEach(mo=>{mo.calc=mo.rec?annualCalcMonth(mo.rec,mo.key,mo.raw):null;});
+    annualData={year:y,mons};
+    annualRender();
+  }catch(e){
+    console.warn('1년 누적 로드 실패:',e);
+    if(st) st.textContent='월 기록을 불러오지 못했습니다: '+(e.message||e);
+  }finally{annualBusy=false;}
+}
+
+// 직원별 행 데이터 생성
+function annualBuildRows(){
+  const d=annualData;const names=new Set();
+  d.mons.forEach(mo=>{if(!mo.rec) return;(mo.rec.staff||[]).forEach(sv=>names.add(sv.name));Object.keys(mo.rec.gw||{}).forEach(n=>names.add(n));});
+  HQ.forEach(s=>names.add(s.name));
+  const rows=[];
+  names.forEach(name=>{
+    let cur=HQ.find(s=>s.name===name),latestSv=null;
+    d.mons.forEach(mo=>{if(!mo.rec) return;const sv=(mo.rec.staff||[]).find(x=>x.name===name);if(sv) latestSv=sv;});
+    const info=cur||latestSv||{name,rank:'',dept:''};
+    const late=[],ot=[];
+    d.mons.forEach(mo=>{
+      if(!mo.rec){late.push({s:'none'});ot.push({s:'none'});return;}
+      const sv=(mo.rec.staff||[]).find(x=>x.name===name);
+      const inRec=!!sv||(mo.rec.gw&&mo.rec.gw[name]!==undefined);
+      if(!inRec){late.push({s:'none'});ot.push({s:'none'});return;}
+      ot.push({s:'val',v:mo.calc.ot[name]||0,c:mo.calc.otCnt[name]||0});
+      if(sv&&(sv.noData||sv.resigned||sv.hidden)) late.push({s:'none'});
+      else if(!mo.calc.lateOK) late.push({s:'noraw'});
+      else late.push({s:'val',v:mo.calc.late[name]||0});
+    });
+    const sum=a=>a.reduce((t,c)=>t+(c.s==='val'?c.v:0),0), cnt=a=>a.filter(c=>c.s==='val').length;
+    const lateT=sum(late),otT=sum(ot);
+    if(!late.some(c=>c.s!=='none')&&otT===0) return; // 데이터 전혀 없는 인원은 제외
+    let tag='',rowGray=false;
+    if(info.resigned){tag='퇴사'+(info.resignDate?' '+info.resignDate.slice(2):'');rowGray=true;}
+    else if(info.hidden){tag='숨김';rowGray=true;}
+    let rankTip='';
+    if(info.promotionDate&&info.prevRank) rankTip=info.prevRank+' → '+info.rank+' ('+info.promotionDate+')';
+    rows.push({name,dept:info.dept||(latestSv&&latestSv.dept)||'',rank:info.rank||'',tag,rowGray,rankTip,late,ot,lateT,otT,lateAvg:cnt(late)?lateT/cnt(late):null,otAvg:cnt(ot)?otT/cnt(ot):null});
+  });
+  const so=document.getElementById('annual-sort');const mode=so?so.value:'dept';
+  const byDept=(a,b)=>(a.dept||'힣').localeCompare(b.dept||'힣','ko')||a.name.localeCompare(b.name,'ko');
+  if(mode==='late') rows.sort((a,b)=>b.lateT-a.lateT||byDept(a,b));
+  else if(mode==='ot') rows.sort((a,b)=>b.otT-a.otT||byDept(a,b));
+  else rows.sort(byDept);
+  return rows;
+}
+
+function annualTableHTML(kind,rows){
+  const isLate=kind==='late';
+  const th='padding:6px 8px;border:1px solid #d9dee8;background:#f1f4fa;font-size:12px;font-weight:700;white-space:nowrap;text-align:center;color:#334155';
+  const td='padding:5px 8px;border:1px solid #e2e6ee;font-size:12px;white-space:nowrap';
+  const fmt=n=>isLate?String(n):n.toLocaleString();
+  const avgFmt=n=>n===null?'-':(isLate?(Math.round(n*10)/10).toString():Math.round(n).toLocaleString());
+  let h='<table style="border-collapse:collapse;font-family:\'Noto Sans KR\',sans-serif"><thead><tr>';
+  ['부서','직급','성명'].forEach(t=>h+='<th style="'+th+'">'+t+'</th>');
+  for(let m=1;m<=12;m++) h+='<th style="'+th+'">'+m+'월</th>';
+  h+='<th style="'+th+';background:#e6ecf8">합계</th><th style="'+th+';background:#e6ecf8">월평균</th></tr></thead><tbody>';
+  const colTot=Array(12).fill(null);
+  rows.forEach(r=>{
+    const cells=isLate?r.late:r.ot;
+    const tot=isLate?r.lateT:r.otT,avg=isLate?r.lateAvg:r.otAvg;
+    const gray=r.rowGray?'background:#f3f4f6;color:#9ca3af;':'';
+    h+='<tr><td style="'+td+';'+gray+'">'+annualEsc(r.dept||'-')+'</td>';
+    h+='<td style="'+td+';'+gray+'"'+(r.rankTip?' title="'+annualEsc(r.rankTip)+'"':'')+'>'+annualEsc(r.rank)+(r.rankTip?' <span style="color:#2563eb">▲</span>':'')+'</td>';
+    h+='<td style="'+td+';'+gray+'font-weight:600">'+annualEsc(r.name)+(r.tag?' <span style="font-size:10px;padding:1px 6px;border-radius:8px;background:#e5e7eb;color:#6b7280;font-weight:600">'+annualEsc(r.tag)+'</span>':'')+'</td>';
+    cells.forEach((c,i)=>{
+      let txt='-',sty='color:#cbd5e1;text-align:center;',tip='';
+      if(c.s==='noraw'){txt='?';sty='color:#f59e0b;text-align:center;';tip=' title="월 기록은 있으나 원본(rawrows)이 저장되지 않아 지각을 계산할 수 없습니다"';}
+      else if(c.s==='val'){
+        txt=fmt(c.v);
+        if(isLate) sty=c.v>0?'color:#dc2626;font-weight:700;text-align:center;':'color:#94a3b8;text-align:center;';
+        else sty=(c.v!==0?'color:#15803d;font-weight:600;':'color:#94a3b8;')+'text-align:right;';
+        colTot[i]=(colTot[i]||0)+c.v;
+      }
+      h+='<td style="'+td+';'+(r.rowGray?'background:#f3f4f6;':'')+sty+'"'+tip+'>'+txt+'</td>';
+    });
+    h+='<td style="'+td+';background:#f6f8fd;font-weight:700;text-align:'+(isLate?'center':'right')+';'+(isLate?(tot>0?'color:#dc2626':'color:#94a3b8'):(tot?'color:#15803d':'color:#94a3b8'))+'">'+fmt(tot)+'</td>';
+    h+='<td style="'+td+';background:#f6f8fd;text-align:'+(isLate?'center':'right')+';color:#475569">'+avgFmt(avg)+'</td></tr>';
+  });
+  if(!rows.length) h+='<tr><td colspan="17" style="'+td+';text-align:center;color:#94a3b8">저장된 월 기록이 없습니다</td></tr>';
+  else{
+    const grand=colTot.reduce((t,v)=>t+(v||0),0),cm=colTot.filter(v=>v!==null).length;
+    h+='<tr><td colspan="3" style="'+td+';background:#e6ecf8;font-weight:700;text-align:center">월별 합계</td>';
+    colTot.forEach(v=>{h+='<td style="'+td+';background:#e6ecf8;font-weight:700;text-align:'+(isLate?'center':'right')+'">'+(v===null?'-':fmt(v))+'</td>';});
+    h+='<td style="'+td+';background:#dbe4f5;font-weight:800;text-align:'+(isLate?'center':'right')+'">'+fmt(grand)+'</td><td style="'+td+';background:#dbe4f5;text-align:'+(isLate?'center':'right')+'">'+avgFmt(cm?grand/cm:null)+'</td></tr>';
+  }
+  return h+'</tbody></table>';
+}
+
+function annualRender(){
+  if(!annualData) return;
+  const d=annualData;
+  const has=d.mons.filter(mo=>mo.rec),noRec=d.mons.filter(mo=>!mo.rec),noRaw=has.filter(mo=>mo.calc&&!mo.calc.lateOK);
+  const st=document.getElementById('annual-status');
+  if(st){
+    st.innerHTML='<b>'+d.year+'년</b> 월 기록 <b>'+has.length+'</b>개월 집계 ('+(has.map(mo=>mo.m+'월').join(', ')||'없음')+')'
+      +(noRec.length?'<br><span style="color:#64748b">기록 없음: '+noRec.map(mo=>mo.m+'월').join(', ')+' → 표에는 “-”로 표시</span>':'')
+      +(noRaw.length?'<br><span style="color:#d97706">원본 미저장(지각 계산 불가, 표에 “?”): '+noRaw.map(mo=>mo.m+'월').join(', ')+' — 격려수당은 정상 집계됩니다</span>':'')
+      +'<br><span style="color:#94a3b8">지각은 월 기록·원본(rawrows)을 현재 지각 기준시각 설정으로 재분석한 값이며, 퇴사·숨김 처리된 월은 “-”입니다.</span>';
+  }
+  const rows=annualBuildRows();
+  const lw=document.getElementById('annual-late-wrap'),ow=document.getElementById('annual-ot-wrap');
+  if(lw) lw.innerHTML=annualTableHTML('late',rows);
+  if(ow) ow.innerHTML=annualTableHTML('ot',rows);
+}
+
+async function annualCopy(kind){
+  const wrap=document.getElementById('annual-'+kind+'-wrap');
+  if(!wrap||!wrap.querySelector('table')){alert('복사할 표가 없습니다.');return;}
+  const y=annualData?annualData.year:'';
+  const title=y+'년 본사 '+(kind==='late'?'지각 횟수 누적':'야근·격려수당 누적 (원)');
+  const html='<div><p style="font-family:\'Noto Sans KR\',sans-serif;font-size:14px;font-weight:700;margin:0 0 6px">'+title+'</p>'+wrap.innerHTML+'</div>';
+  const text=title+'\n'+wrap.innerText;
+  const msg=document.getElementById('annual-msg');
+  try{
+    if(!(navigator.clipboard&&window.ClipboardItem)) throw new Error('clipboard-unsupported');
+    await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);
+    if(msg){msg.textContent='✓ 복사됨 — 메일에 붙여넣기 하세요';setTimeout(()=>{msg.textContent='';},2500);}
+  }catch(e){
+    const box=document.createElement('div');
+    box.style.cssText='position:fixed;left:-9999px;top:0;background:#fff';
+    box.innerHTML=html;document.body.appendChild(box);
+    const r=document.createRange();r.selectNodeContents(box);
+    const sl=window.getSelection();sl.removeAllRanges();sl.addRange(r);
+    let ok=false;try{ok=document.execCommand('copy');}catch(_){}
+    sl.removeAllRanges();document.body.removeChild(box);
+    if(ok){if(msg){msg.textContent='✓ 복사됨 — 메일에 붙여넣기 하세요';setTimeout(()=>{msg.textContent='';},2500);}}
+    else alert('자동 복사에 실패했습니다. 표를 직접 드래그해서 복사해 주세요.');
+  }
+}
+
+// ══════════════════════════════════════════
 //  탭 전환
 // ══════════════════════════════════════════
-const TABS=['upload','gw','late','ot','early','absent','missin','missout','report','staff','holidays','records','guide'];
+const TABS=['upload','gw','late','ot','early','absent','missin','missout','report','staff','holidays','records','guide','annual'];
 let _currentTab='upload';
-const PAGE_TITLES={upload:'파일 업로드',gw:'그룹웨어 반영',late:'지각자 현황',ot:'격려수당',early:'조기퇴근 현황',absent:'미출근',missin:'출근 누락',missout:'퇴근 누락',report:'보고자료',staff:'직원관리',holidays:'공휴일관리',records:'월별 기록',guide:'수당기준'};
+const PAGE_TITLES={upload:'파일 업로드',gw:'그룹웨어 반영',late:'지각자 현황',ot:'격려수당',early:'조기퇴근 현황',absent:'미출근',missin:'출근 누락',missout:'퇴근 누락',report:'보고자료',staff:'직원관리',holidays:'공휴일관리',records:'월별 기록',guide:'수당기준',annual:'1년 누적'};
 async function sw(name){
   if(_currentTab==='gw' && name!=='gw' && analysed){
     try{ await autoSaveGW(); }catch(e){ console.warn('자동저장 실패:',e); }
@@ -1179,6 +1431,7 @@ async function sw(name){
   if(name==='gw') renderGW();
   if(name==='report') renderReportPreview();
   if(name==='records'){ try{ await renderRecordList(); }catch(e){ console.warn('기록 로드 실패:',e); } }
+  if(name==='annual'){ try{ annualInit(); }catch(e){ console.warn('1년 누적 로드 실패:',e); } }
 }
 
 async function autoSaveGW(){
@@ -1295,7 +1548,7 @@ function isDayAfternoonLeave(name,day){
   return getDayLeaves(name,day).some(l=>isAfternoonLeave(l));
 }
 
-function doAnalyse(){
+function doAnalyse(silent){
   if(!rawRows.length||!CY) return;
   const lateThr=sm(document.getElementById('late-thr').value);
   const earlyThr=sm(document.getElementById('early-thr').value);
@@ -1480,6 +1733,7 @@ function doAnalyse(){
   });
 
   analysed={lateList,earlyList,absentList,missingInList,missingOutList,otList,y:CY,m:CM};
+  if(silent) return; // 1년 누적 집계용: 화면 갱신 없이 분석 결과만 계산
   refreshSummary();
   renderResults();
   if(_currentTab==='report') renderReportPreview();
