@@ -4022,7 +4022,7 @@ function anAggregate(year) {
   const mk = name => {
     const k = anBase(name);
     return P[k] || (P[k] = { key:k, name, pos:{}, camp:{}, campWd:{}, late:Array(13).fill(0), lm:Array(13).fill(0),
-      wd:Array(13).fill(0), os:Array(13).fill(0), oc:Array(13).fill(0), stat:{}, ld:[] });
+      wd:Array(13).fill(0), os:Array(13).fill(0), oc:Array(13).fill(0), stat:{}, ld:[], ldx:[], lraw:[] });
   };
   Object.keys(recs).forEach(ms => {
     const m = +ms, h = recs[ms];
@@ -4035,7 +4035,13 @@ function anAggregate(year) {
       if (r.type !== 'late') return; // 당시 월별 기록의 지각 처리 결과를 그대로 사용
       const p = mk(r.name);
       p.late[m]++;
-      if (r.date) p.ld.push(r.date);
+      { const raw = String(r.date==null?'':r.date).trim();
+        let dm = raw.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/), key = null;
+        if (dm) key = dm[1]+'-'+dm[2].padStart(2,'0')+'-'+dm[3].padStart(2,'0');
+        else if (/^\d{5}$/.test(raw)) { const dt = new Date(Math.round((+raw-25569)*86400000)); key = dt.getUTCFullYear()+'-'+String(dt.getUTCMonth()+1).padStart(2,'0')+'-'+String(dt.getUTCDate()).padStart(2,'0'); }
+        else { const d2 = raw.match(/(\d{1,2})\D+(\d{1,2})/); if (d2) key = year+'-'+d2[1].padStart(2,'0')+'-'+d2[2].padStart(2,'0'); }
+        p.lraw.push({m, raw});
+        if (key && !isNaN(new Date(key+'T00:00:00'))) { p.ld.push(key); (p.ldm = p.ldm || []).push(m); } else p.ldx.push({m, raw}); }
       const a = t2m(r.checkIn), b = t2m(r.baseCI);
       if (a!=null && b!=null && a>b) p.lm[m] += a-b;
       if (!p.camp[m]) { p.camp[m] = r.campus; p.pos[m] = r.position; p.campWd[m] = 0; }
@@ -4268,7 +4274,7 @@ function anCampBlock(agg, c) {
 // 캠퍼스 1곳의 지각 일자: 인원별 날짜 나열 + 월별 달력
 function anCampLate(agg, c) {
   const yr = +agg.year, WD = ['일','월','화','수','목','금','토'];
-  const ps = agg.persons.filter(p=>p.curCamp===c && p.ld.length)
+  const ps = agg.persons.filter(p=>p.curCamp===c && (p.ld.length||p.ldx.length))
     .sort((a,b)=>b.ld.length-a.ld.length || AN_POS_ORDER.indexOf(a.curPos)-AN_POS_ORDER.indexOf(b.curPos) || a.name.localeCompare(b.name,'ko'));
   const TT = 'font-weight:bold;font-size:14px;margin:18px 0 8px;padding-left:9px;border-left:4px solid #2F6FED;';
   if (!ps.length) return `<div style="${TT}">지각 일자</div><div style="font-size:12px;color:#666;">${yr}년 지각 기록이 없습니다.</div>`;
@@ -4283,10 +4289,20 @@ function anCampLate(agg, c) {
   const list = anTbl(`<tr>${anTh('직책')}${anTh('성명')}${anTh('횟수')}${anTh('지각 일자')}</tr>${rows}`);
   // 달력
   const late = {};
-  ps.forEach(p => p.ld.forEach(d => (late[d] = late[d] || []).push(anShort(p.name).replace(/\s*\(.*$/,''))));
+  const dups = [];
+  ps.forEach(p => {
+    const seen = {};
+    p.ld.forEach((d,i) => { (seen[d] = seen[d] || []).push((p.ldm||[])[i]); });
+    Object.keys(seen).forEach(d => {
+      const nm = anShort(p.name).replace(/\s*\(.*$/,'');
+      (late[d] = late[d] || []).push(seen[d].length>1 ? nm+' ×'+seen[d].length : nm);
+      if (seen[d].length>1) dups.push(`${anEsc(nm)} ${+d.slice(5,7)}/${+d.slice(8,10)} (${seen[d].join('월·')}월 기록에 각각 집계)`);
+    });
+  });
   const months = [];
   for (let m=1; m<=12; m++) {
-    if (!agg.recs[m]) continue;
+    const mk = `${yr}-${String(m).padStart(2,'0')}`;
+    if (!agg.recs[m] && !Object.keys(late).some(k=>k.startsWith(mk+'-'))) continue;
     const first = new Date(yr, m-1, 1).getDay(), last = new Date(yr, m, 0).getDate();
     let cells = '', n = 0;
     for (let i=0;i<first;i++) { cells += '<td style="border:1px solid #E1E7F2;"></td>'; n++; }
@@ -4301,7 +4317,19 @@ function anCampLate(agg, c) {
   let cal = '<table style="width:auto;border-collapse:collapse;">';
   months.forEach((h,i) => { if (i%3===0) cal += '<tr>'; cal += h; if (i%3===2 || i===months.length-1) cal += '</tr>'; });
   cal += '</table>';
-  return `<div style="${TT}">${agg.year}년 지각 달력</div>${cal}`;
+  const diag = [];
+  for (let m=1; m<=12; m++) {
+    const mk2 = `${yr}-${String(m).padStart(2,'0')}-`;
+    let want = 0, got = 0; const smp = [];
+    ps.forEach(p => { want += p.late[m]||0; got += p.ld.filter(d=>d.startsWith(mk2)).length;
+      p.lraw.filter(x=>x.m===m).slice(0,1).forEach(x=>smp.push(JSON.stringify(x.raw))); });
+    if (want !== got) diag.push(`${m}월 기록표 ${want}건 / 달력 ${got}건 (저장된 날짜값 예: ${smp.slice(0,2).map(anEsc).join(', ')||'없음'})`);
+  }
+  const diagw = diag.length ? `<div style="font-size:12px;color:#8a6d00;background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:6px 10px;margin-top:6px;">⚠ 기록표와 달력이 다른 달: ${diag.join(' · ')}</div>` : '';
+  const lost = []; ps.forEach(p => p.ldx.forEach(x => lost.push(`${anEsc(anShort(p.name))} ${x.m}월`)));
+  const warn = lost.length ? `<div style="font-size:12px;color:#8a6d00;background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:6px 10px;margin-top:6px;">⚠ 날짜 정보가 없어 달력에 못 찍은 지각: ${lost.join(', ')}</div>` : '';
+  const dupw = dups.length ? `<div style="font-size:12px;color:#8a6d00;background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:6px 10px;margin-top:6px;">⚠ 같은 날짜가 두 달 이상의 기록에 중복 집계됨 (기록표 횟수가 실제보다 많을 수 있음): ${dups.join(', ')}</div>` : '';
+  return `<div style="${TT}">${agg.year}년 지각 달력</div>${cal}${warn}${dupw}${diagw}`;
 }
 
 function anSubBar(items, cur, fn) {
