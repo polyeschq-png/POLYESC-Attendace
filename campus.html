@@ -792,11 +792,12 @@ input[type=checkbox] { width: auto; accent-color: var(--green); }
           <select id="ef-campus" onchange="renderEmpTable()">
             <option value="">전체 캠퍼스</option>
           </select>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" id="ef-hide-resigned" onchange="renderEmpTable()">퇴사자 숨기기</label>
           <button class="btn btn-ghost btn-sm" onclick="addEmployee()" style="margin-left:auto;">+ 인원 추가</button>
         </div>
         <div class="twrap">
           <table>
-            <thead><tr><th>캠퍼스</th><th>이름</th><th>직급</th><th>출근기준</th><th>입사/승진일</th><th>비고</th><th></th></tr></thead>
+            <thead><tr><th>캠퍼스</th><th>이름</th><th>직급</th><th>출근기준</th><th>입사/승진일</th><th>퇴사일</th><th>비고</th><th></th></tr></thead>
             <tbody id="emp-tbody"></tbody>
           </table>
         </div>
@@ -1719,6 +1720,7 @@ function getEmpRef(name, campus, date) {
   const byName = EMPLOYEES.find(e=>empNameMatch(e.name,name));
   const emp = byBoth || byName || null;
   if (emp && emp.startDate && date && date <= emp.startDate) return null;
+  if (emp && emp.resignDate && date && date > emp.resignDate) return null; // 퇴사일 이후는 근태 확인 제외
   return emp;
 }
 
@@ -1880,6 +1882,7 @@ function runAnalysis() {
     // startDate 이전 날짜는 분석 제외 (입사/승진일 전)
     const empRawCheck = EMPLOYEES.find(e=>empNameMatch(e.name,name)&&e.campus===campus) || EMPLOYEES.find(e=>empNameMatch(e.name,name));
     if (empRawCheck && empRawCheck.startDate && date <= empRawCheck.startDate) continue;
+    if (empRawCheck && empRawCheck.resignDate && date > empRawCheck.resignDate) continue;
 
     const emp = getEmpRef(name, campus, date);
     const baseCIStr = getEffectiveCheckIn(name, campus, date);
@@ -2091,6 +2094,7 @@ function rerunAnalysis() {
     // startDate 이전 날짜는 분석 제외 (입사/승진일 전)
     const empRawCheck = EMPLOYEES.find(e=>empNameMatch(e.name,name)&&e.campus===campus) || EMPLOYEES.find(e=>empNameMatch(e.name,name));
     if (empRawCheck && empRawCheck.startDate && date <= empRawCheck.startDate) continue;
+    if (empRawCheck && empRawCheck.resignDate && date > empRawCheck.resignDate) continue;
 
     const emp = getEmpRef(name, campus, date);
     const baseCIStr = getEffectiveCheckIn(name, campus, date);
@@ -2716,13 +2720,14 @@ function renderEmpTable() {
 
   const list = EMPLOYEES.filter(e => {
     if (campusF && e.campus!==campusF) return false;
+    if (document.getElementById('ef-hide-resigned')?.checked && e.resignDate) return false;
     if (search && !e.name.toLowerCase().includes(search) && !e.campus.includes(search)) return false;
     return true;
   });
 
   document.getElementById('emp-tbody').innerHTML = list.map(e => {
     const ri = EMPLOYEES.indexOf(e);
-    return `<tr>
+    return `<tr${e.resignDate?' style="background:rgba(120,120,120,0.12);"':''}>
       <td><select onchange="EMPLOYEES[${ri}].campus=this.value;saveState()">
         ${campuses.map(c=>`<option ${e.campus===c?'selected':''}>${c}</option>`).join('')}
       </select></td>
@@ -2738,6 +2743,12 @@ function renderEmpTable() {
       <td><input type="text" value="${e.checkInTime}" style="width:75px;font-family:var(--mono);" onchange="EMPLOYEES[${ri}].checkInTime=this.value;saveState()"></td>
       <td><input type="date" value="${e.startDate||''}" style="width:130px;" title="이 날짜 다음날부터 근태 확인"
           onchange="EMPLOYEES[${ri}].startDate=this.value;saveState()"></td>
+      <td style="white-space:nowrap;">
+        <input type="date" id="rs-${ri}" value="${e.resignDate||''}" style="width:130px;" ${e.resignDate?'disabled':''} title="마지막 근무일 (이 날짜까지 근태 확인)">
+        ${e.resignDate
+          ? `<button class="btn btn-ghost btn-sm" onclick="cancelResign(${ri})">퇴사 취소</button>`
+          : `<button class="btn btn-danger btn-sm" onclick="resignEmployee(${ri})">퇴사처리</button>`}
+      </td>
       <td style="font-size:11px;color:var(--text3);">${e.note}</td>
       <td style="display:flex;gap:4px;">
         <button class="btn btn-ghost btn-sm" onclick="openDowModal(${ri})"
@@ -2754,6 +2765,14 @@ function addEmployee() {
   EMPLOYEES.push({checkInTime:'09:00',name:'신규',position:'',campus:getCampusList()[0]||'',note:''});
   renderEmpTable(); saveState();
 }
+function resignEmployee(i) {
+  const v = document.getElementById('rs-'+i)?.value;
+  if (!v) { showToast('퇴사일(마지막 근무일)을 먼저 입력해주세요', 'err'); return; }
+  EMPLOYEES[i].resignDate = v;
+  renderEmpTable(); saveState();
+  showToast(`✅ ${EMPLOYEES[i].name} 퇴사처리 (${v}). 이후 근태는 확인하지 않고, 연도별 누적에는 [퇴사]로 남습니다.`, 'ok');
+}
+function cancelResign(i) { delete EMPLOYEES[i].resignDate; renderEmpTable(); saveState(); showToast('퇴사 처리를 취소했습니다', 'ok'); }
 function removeEmployee(i) { EMPLOYEES.splice(i,1); renderEmpTable(); saveState(); }
 
 function populateCampusSelects() {
@@ -4021,7 +4040,7 @@ function anAggregate(year) {
       if (!p.camp[m]) { p.camp[m] = r.campus; p.pos[m] = r.position; p.campWd[m] = 0; }
     });
   });
-  EMPLOYEES.forEach(e => { if (AN_POS_ORDER.includes(e.position)) { const p = mk(e.name); if (!p.emp) p.emp = e; } });
+  EMPLOYEES.forEach(e => { if (e.resignDate && e.resignDate.slice(0,4) < year) return; if (AN_POS_ORDER.includes(e.position)) { const p = mk(e.name); if (!p.emp) p.emp = e; } });
 
   const recMonths = Object.keys(recs).map(Number).sort((a,b)=>a-b);
   const persons = Object.values(P).map(p => {
@@ -4042,7 +4061,7 @@ function anAggregate(year) {
     p.wdTot = p.wd.reduce((a,b)=>a+b,0);
     p.lateStat = recMonths.reduce((a,m)=>a+(p.stat[m]?p.late[m]:0),0);
     p.rate = p.wdTot ? p.lateStat/p.wdTot : null;
-    const inEmp = EMPLOYEES.some(e=>empNameMatch(e.name,dispName(p.name)));
+    const inEmp = EMPLOYEES.some(e=>empNameMatch(e.name,dispName(p.name)) && !e.resignDate);
     const leave = LEAVES.some(l=>l.name && empNameMatch(l.name,dispName(p.name)) &&
       (l.endDate||'9999-12-31') >= year+'-01-01' && (l.startDate||'0000-01-01') <= year+'-12-31');
     p.status = !inEmp ? '퇴사' : (leave ? '휴직' : '재직');
