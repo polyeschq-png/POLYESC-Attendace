@@ -4022,7 +4022,7 @@ function anAggregate(year) {
   const mk = name => {
     const k = anBase(name);
     return P[k] || (P[k] = { key:k, name, pos:{}, camp:{}, campWd:{}, late:Array(13).fill(0), lm:Array(13).fill(0),
-      wd:Array(13).fill(0), os:Array(13).fill(0), oc:Array(13).fill(0), stat:{} });
+      wd:Array(13).fill(0), os:Array(13).fill(0), oc:Array(13).fill(0), stat:{}, ld:[] });
   };
   Object.keys(recs).forEach(ms => {
     const m = +ms, h = recs[ms];
@@ -4035,6 +4035,7 @@ function anAggregate(year) {
       if (r.type !== 'late') return; // 당시 월별 기록의 지각 처리 결과를 그대로 사용
       const p = mk(r.name);
       p.late[m]++;
+      if (r.date) p.ld.push(r.date);
       const a = t2m(r.checkIn), b = t2m(r.baseCI);
       if (a!=null && b!=null && a>b) p.lm[m] += a-b;
       if (!p.camp[m]) { p.camp[m] = r.campus; p.pos[m] = r.position; p.campWd[m] = 0; }
@@ -4167,12 +4168,12 @@ function renderAnnualReport() {
 
   body.innerHTML = `${anWarn(agg)}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">
-      <button class="btn btn-ghost btn-sm" onclick="anCopy('an-rep-top')">📋 지각 누적도 · 캠퍼스 지각 평균 복사</button>
+      <button class="btn btn-ghost btn-sm" onclick="anCopy('an-rep-top')">📋 전체 복사</button>
       <button class="btn btn-ghost btn-sm" onclick="anCopy('an-rep-dir')">📋 원장 퇴근시간 복사</button>
       <button class="btn btn-ghost btn-sm" onclick="anToggleZero()">${_anHideZero?`👁 지각 0회 ${zeroN}명 보기`:'🙈 지각 0회 숨기기'}</button>
       <span style="font-size:11px;color:var(--text3);">● 파란 '전배'에 마우스를 올리면 전배 이력 · 노란 칸 = 전배 전 캠퍼스 근무 월</span>
     </div>
-    <div style="overflow:auto;margin-bottom:18px;"><div id="an-rep-top">
+    <div style="overflow:auto;"><div id="an-rep-top">
       <table style="width:100%;table-layout:auto;border-collapse:separate;border-spacing:0;"><tr>
         <td style="vertical-align:top;padding-right:16px;width:1%;"><div style="border:1px solid #DADADA;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.10);padding:16px 18px;background:#fff;color:#000;display:inline-block;">
           <div style="font-weight:bold;font-size:15px;margin-bottom:10px;padding-left:9px;border-left:4px solid #FFB800;">${yy} 전체 관리자 지각 누적도</div>
@@ -4180,11 +4181,11 @@ function renderAnnualReport() {
           <div style="font-size:12px;margin-bottom:6px;">${headcnt}${_anHideZero&&zeroN?` · 지각 0회 ${zeroN}명 제외하고 표시`:''}</div>${table1}</div></td>
         <td style="vertical-align:top;"><div style="border:1px solid #DADADA;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.10);padding:16px 18px;background:#fff;color:#000;">
           <div style="font-weight:bold;font-size:15px;margin-bottom:10px;padding-left:9px;border-left:4px solid #FFB800;">캠퍼스 ${yy} 지각 평균 (%)</div>${table2}
-          <div style="font-size:11px;color:#444;margin-top:6px;line-height:1.6;white-space:normal;">※ 인원별 (지각 횟수 ÷ 유효 근무일)의 캠퍼스 평균</div></div></td>
-      </tr></table></div></div>
-    <div style="overflow:auto;"><div id="an-rep-dir"><div style="border:1px solid #DADADA;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.10);padding:16px 18px;background:#fff;color:#000;display:inline-block;">
-      <div style="font-weight:bold;font-size:15px;margin-bottom:10px;padding-left:9px;border-left:4px solid #FFB800;">${yy} 원장 평균 퇴근시간</div>${table3}
-      <div style="font-size:11px;color:#444;margin-top:6px;">※ 지각 월평균: 소수점 첫째 자리에서 반올림 · 이름칸 파랑 = 지각 없음, 빨강 = 월평균 3회 이상, 회색 행 = 퇴사자 · 회색 칸 = 기록 없음(입사/승진 전) · 주황 칸 = 퇴근이 유독 늦은 월 (POLY 22시, 매그넷 23시, 엠폴리 24시 이후) · 근무일수 기준(캠퍼스 방학, 개인 연반차, 기타 특이사항 제외) · CCTV 확인 완료 건은 정상 출퇴근으로 처리, 퇴근 기록이 없으면 기본 퇴근시간으로 계산</div></div></div></div>`;
+          <div style="font-size:11px;color:#444;margin-top:6px;line-height:1.6;white-space:normal;">※ 인원별 (지각 횟수 ÷ 유효 근무일)의 캠퍼스 평균</div></div>
+          <div id="an-rep-dir" style="margin-top:16px;"><div style="border:1px solid #DADADA;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.10);padding:16px 18px;background:#fff;color:#000;overflow:auto;">
+            <div style="font-weight:bold;font-size:15px;margin-bottom:10px;padding-left:9px;border-left:4px solid #FFB800;">${yy} 원장 평균 퇴근시간</div>${table3}
+            <div style="font-size:11px;color:#444;margin-top:6px;">※ 지각 월평균: 소수점 첫째 자리에서 반올림 · 이름칸 파랑 = 지각 없음, 빨강 = 월평균 3회 이상, 회색 행 = 퇴사자 · 회색 칸 = 기록 없음(입사/승진 전) · 주황 칸 = 퇴근이 유독 늦은 월 (POLY 22시, 매그넷 23시, 엠폴리 24시 이후) · 근무일수 기준(캠퍼스 방학, 개인 연반차, 기타 특이사항 제외) · CCTV 확인 완료 건은 정상 출퇴근으로 처리, 퇴근 기록이 없으면 기본 퇴근시간으로 계산</div></div></div></td>
+      </tr></table></div></div>`;
 }
 
 // ───────── 캠퍼스별 데이터 ─────────
@@ -4222,7 +4223,7 @@ function anMatrix(agg) {
         const m=i+1, w = who[c+'|'+m];
         if (!w) return `<td style="vertical-align:top;border-left:1px dashed #C9D8F5;"></td>`;
         return `<td style="vertical-align:top;font-size:11px;line-height:1.5;padding:6px 5px;border-left:1px dashed #C9D8F5;">` +
-          Object.entries(w).map(([n,d])=>`<div style="margin-bottom:5px;"><b>${anEsc(n)}</b> <span style="color:#1F4FBF;">${d.length}회</span><br><span style="color:#7A879E;">${d.map(anEsc).join(', ')}</span></div>`).join('') + `</td>`;
+          Object.entries(w).map(([n,d])=>`<div style="margin-bottom:5px;"><b>${anEsc(n)}</b> <span style="color:#1F4FBF;">${d.length}회</span></div>`).join('') + `</td>`;
       }).join('');
       html += `<tr style="background:#fff;box-shadow:inset 3px 0 0 #2F6FED;"><td style="vertical-align:top;font-size:11px;color:var(--text3);padding:6px 8px;border-right:2px solid ${EDGE};">지각자<br>(월별)</td>${dcells}<td style="border-left:2px solid ${EDGE};"></td></tr>`;
     }
@@ -4262,6 +4263,45 @@ function anCampBlock(agg, c) {
   return `<div style="font-weight:bold;font-size:15px;margin-bottom:10px;padding-left:9px;border-left:4px solid #FFB800;">${yy} ${anEsc(c)} 관리자 출퇴근 기록</div>
     ${anTbl(`<tr>${anTh('직책',{rs:2})}${anTh('성명',{rs:2})}${mh1}${anTh('년 총<br>횟수',{rs:2})}${anTh('년 지각률<br>(%)',{rs:2})}${anTh('년 평균<br>지각시간',{rs:2})}</tr><tr>${mh2}</tr>${body}${foot}`)}
     <div style="font-size:11px;color:#444;margin-top:6px;">※ 지각률 = 지각 횟수 ÷ 유효 근무일(연차·반차·휴일 등 제외) · 노란 칸 = 전배 전 캠퍼스 근무 월 · 회색 칸 = 기록 없음 · ★ = 입사/승진 월 (마우스를 올리면 안내)</div>`;
+}
+
+// 캠퍼스 1곳의 지각 일자: 인원별 날짜 나열 + 월별 달력
+function anCampLate(agg, c) {
+  const yr = +agg.year, WD = ['일','월','화','수','목','금','토'];
+  const ps = agg.persons.filter(p=>p.curCamp===c && p.ld.length)
+    .sort((a,b)=>b.ld.length-a.ld.length || AN_POS_ORDER.indexOf(a.curPos)-AN_POS_ORDER.indexOf(b.curPos) || a.name.localeCompare(b.name,'ko'));
+  const TT = 'font-weight:bold;font-size:14px;margin:18px 0 8px;padding-left:9px;border-left:4px solid #2F6FED;';
+  if (!ps.length) return `<div style="${TT}">지각 일자</div><div style="font-size:12px;color:#666;">${yr}년 지각 기록이 없습니다.</div>`;
+  const wdOf = d => WD[new Date(d+'T00:00:00').getDay()];
+  const rows = ps.map(p => {
+    const ds = p.ld.slice().sort();
+    const byM = {};
+    ds.forEach(d => (byM[+d.slice(5,7)] = byM[+d.slice(5,7)] || []).push(+d.slice(8,10)+'일('+wdOf(d)+')'));
+    const txt = Object.keys(byM).map(m=>`<b>${m}월</b> ${byM[m].join(', ')}`).join(' &nbsp;|&nbsp; ');
+    return `<tr>${anTd(anEsc(p.curPos))}${anTd(anEsc(anShort(p.name))+anStatusTag(p.status),{al:'left',bg:p.status==='퇴사'?'#E7E6E6':''})}${anTd(ds.length+'회',{b:true,fg:'#1F4FBF'})}<td style="border:1px solid #000;padding:4px 8px;font-size:12px;text-align:left;line-height:1.6;white-space:normal;">${txt}</td></tr>`;
+  }).join('');
+  const list = anTbl(`<tr>${anTh('직책')}${anTh('성명')}${anTh('횟수')}${anTh('지각 일자')}</tr>${rows}`);
+  // 달력
+  const late = {};
+  ps.forEach(p => p.ld.forEach(d => (late[d] = late[d] || []).push(anShort(p.name).replace(/\s*\(.*$/,''))));
+  const months = [];
+  for (let m=1; m<=12; m++) {
+    if (!agg.recs[m]) continue;
+    const first = new Date(yr, m-1, 1).getDay(), last = new Date(yr, m, 0).getDate();
+    let cells = '', n = 0;
+    for (let i=0;i<first;i++) { cells += '<td style="border:1px solid #E1E7F2;"></td>'; n++; }
+    for (let d=1; d<=last; d++) {
+      const key = `${yr}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`, nm = late[key], dow = (first+d-1)%7;
+      cells += `<td style="border:1px solid #E1E7F2;padding:2px 2px;width:50px;height:38px;vertical-align:top;text-align:center;font-size:10px;${nm?'background:#DCE8FB;':''}"><div style="color:${nm?'#1B3F8F':(dow===0?'#D9534F':(dow===6?'#2F6FED':'#555'))};font-weight:${nm?'700':'400'};">${d}</div>${nm?`<div style="color:#1F4FBF;font-weight:700;line-height:1.2;white-space:normal;">${[...new Set(nm)].map(anEsc).join('<br>')}</div>`:''}</td>`;
+      n++; if (n%7===0 && d<last) cells += '</tr><tr>';
+    }
+    while (n%7) { cells += '<td style="border:1px solid #E1E7F2;"></td>'; n++; }
+    months.push(`<td style="vertical-align:top;padding:0 14px 14px 0;"><div style="font-weight:bold;font-size:12px;margin-bottom:3px;color:#1B3F8F;">${m}월</div><table style="width:auto;table-layout:fixed;border-collapse:collapse;font-family:'맑은 고딕','Noto Sans KR',sans-serif;"><tr>${WD.map((w,i)=>`<td style="background:#2F6FED;color:#fff;font-size:10px;text-align:center;padding:2px 0;width:50px;">${w}</td>`).join('')}</tr><tr>${cells}</tr></table></td>`);
+  }
+  let cal = '<table style="width:auto;border-collapse:collapse;">';
+  months.forEach((h,i) => { if (i%3===0) cal += '<tr>'; cal += h; if (i%3===2 || i===months.length-1) cal += '</tr>'; });
+  cal += '</table>';
+  return `<div style="${TT}">${agg.year}년 지각 달력</div>${cal}`;
 }
 
 function anSubBar(items, cur, fn) {
@@ -4327,7 +4367,7 @@ function renderAnnualCampus() {
   } else {
     const bar = anSubBar([['record','📋 관리자 출퇴근 기록'],['mail','✉ 이메일 발송']], _anSubOne, 'anSetSubOne');
     body.innerHTML = anWarn(agg) + bar + (_anSubOne==='record'
-      ? `<div class="cfg-card" style="padding:14px;overflow:auto;"><div style="display:flex;justify-content:flex-end;margin-bottom:8px;"><button class="btn btn-ghost btn-sm" onclick="anCopy('an-camp-rec')">📋 복사</button></div><div id="an-camp-rec">${anCampBlock(agg,_anCampSel)}</div></div>`
+      ? `<div class="cfg-card" style="padding:14px;overflow:auto;"><div style="display:flex;justify-content:flex-end;margin-bottom:8px;"><button class="btn btn-ghost btn-sm" onclick="anCopy('an-camp-rec')">📋 복사</button></div><div id="an-camp-rec">${anCampBlock(agg,_anCampSel)}${anCampLate(agg,_anCampSel)}</div></div>`
       : anMailView(agg,_anCampSel));
   }
 }
